@@ -1,0 +1,470 @@
+:root {
+    --hanaq-primary: #003366;
+    --hanaq-light: #ffffff;
+    --hanaq-primary-soft: rgba(0, 51, 102, 0.08);
+    --hanaq-text: #0a0a0a;
+    --hanaq-text-muted: #6b7280;
+    --hanaq-text-hint: #999999;
+    --hanaq-bg: #fafafa;
+    --hanaq-surface: #ffffff;
+    --hanaq-border: #e5e7eb;
+    --hanaq-border-light: #f0f0f0;
+    --hanaq-success: #22c55e;
+    --hanaq-success-text: #16a34a;
+    --hanaq-error: #c62828;
+    --hanaq-error-bg: #ffebee;
+    --hanaq-error-border: #ffcdd2;
+}
+
+#hanaqbot-trigger {
+    position: fixed; bottom: 20px; right: 20px;
+    width: 65px !important; height: 65px !important;
+    background: transparent !important; border: none !important; border-radius: 50% !important;
+    cursor: pointer !important;
+    box-shadow: 0 6px 20px rgba(0,51,102,0.25) !important;
+    z-index: 999999 !important; padding: 0 !important; overflow: visible !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+#hanaqbot-trigger:hover { transform: scale(1.06) !important; box-shadow: 0 8px 24px rgba(0,51,102,0.32) !important; }
+#hanaqbot-trigger:active { transform: scale(0.98) !important; }
+
+#hanaqbot-avatar-trigger {
+    width: 100% !important; height: 100% !important; object-fit: cover !important;
+    border-radius: 50% !important; position: relative !important; z-index: 2 !important;
+}
+
+.hanaqbot-trigger-pulse {
+    position: absolute !important; top: 0 !important; left: 0 !important;
+    width: 100% !important; height: 100% !important; border-radius: 50% !important;
+    background: var(--hanaq-primary) !important; opacity: 0 !important;
+    z-index: 1 !important; pointer-events: none !important;
+}
+/* El pulso solo se activa cuando JS añade la clase .is-pulsing al trigger. */
+#hanaqbot-trigger.is-pulsing .hanaqbot-trigger-pulse {
+    opacity: 0.4 !important;
+    animation: hanaqbot-pulse 2s ease-out 3 !important;
+}
+@keyframes hanaqbot-pulse {
+    0%   { transform: scale(1);    opacity: 0.4; }
+    100% { transform: scale(1.5);  opacity: 0; }
+}
+
+#hanaqbot-container {
+    display: none; flex-direction: column; position: fixed; bottom: 95px; right: 20px;
+    width: 360px !important; height: 540px !important;
+    background: var(--hanaq-surface) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 28px rgba(0,51,102,0.14) !important;
+    z-index: 999999 !important; overflow: hidden !important;
+    border: 1px solid var(--hanaq-border) !important;
+    animation: hanaqbot-container-in 0.25s ease-out;
+}
+@keyframes hanaqbot-container-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#hanaqbot-header {
+    background: var(--hanaq-surface) !important;
+    color: var(--hanaq-text) !important;
+    padding: 14px 16px !important;
+    display: flex !important; align-items: center !important; gap: 12px !important;
+    border-bottom: 1px solid var(--hanaq-border-light) !important;
+}
+
+.hanaqbot-header-avatar {
+    position: relative !important;
+    width: 38px !important; height: 38px !important; flex-shrink: 0 !important;
+}
+.hanaqbot-header-avatar img {
+    width: 100% !important; height: 100% !important;
+    border-radius: 50% !important; object-fit: cover !important;
+    border: none !important; margin: 0 !important;
+}
+.hanaqbot-presence-dot {
+    position: absolute !important;
+    bottom: 0 !important; right: 0 !important;
+    width: 11px !important; height: 11px !important;
+    background: var(--hanaq-success) !important;
+    border: 2px solid var(--hanaq-surface) !important;
+    border-radius: 50% !important;
+}
+
+.hanaqbot-header-info {
+    flex-grow: 1 !important; line-height: 1.2 !important; overflow: hidden !important;
+}
+.hanaqbot-header-name {
+    font-weight: 600 !important; font-size: 15px !important;
+    color: var(--hanaq-text) !important;
+    overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
+}
+.hanaqbot-header-status {
+    font-size: 11px !important; color: var(--hanaq-success-text) !important;
+    margin-top: 2px !important;
+    overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important;
+}
+
+#hanaqbot-close {
+    background: transparent !important; color: var(--hanaq-text-muted) !important;
+    border: none !important; cursor: pointer !important;
+    padding: 6px !important; border-radius: 6px !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    transition: background 0.15s, color 0.15s !important;
+}
+#hanaqbot-close:hover { background: var(--hanaq-bg) !important; color: var(--hanaq-text) !important; }
+
+#hanaqbot-messages {
+    flex: 1 !important; padding: 16px !important; overflow-y: auto !important;
+    background: var(--hanaq-bg) !important;
+    display: flex !important; flex-direction: column !important; gap: 2px !important;
+    scroll-behavior: smooth !important;
+}
+
+#hanaqbot-messages::-webkit-scrollbar { width: 6px; }
+#hanaqbot-messages::-webkit-scrollbar-track { background: transparent; }
+#hanaqbot-messages::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 3px; }
+#hanaqbot-messages::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.25); }
+
+.hanaqbot-date-sep {
+    text-align: center !important;
+    margin: 4px 0 12px !important;
+}
+.hanaqbot-date-sep span {
+    font-size: 11px !important; color: var(--hanaq-text-hint) !important;
+    background: var(--hanaq-border-light) !important;
+    padding: 3px 10px !important; border-radius: 10px !important;
+}
+
+.hanaqbot-row {
+    display: flex !important;
+    align-items: flex-end !important;
+    gap: 8px !important;
+    max-width: 100% !important;
+    margin-top: 6px !important;
+    animation: hanaqbot-msg-in 0.2s ease-out;
+}
+@keyframes hanaqbot-msg-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.hanaqbot-row-bot { justify-content: flex-start !important; }
+.hanaqbot-row-user { justify-content: flex-end !important; }
+
+.hanaqbot-msg-avatar {
+    width: 26px !important; height: 26px !important;
+    border-radius: 50% !important; flex-shrink: 0 !important;
+    overflow: hidden !important;
+}
+.hanaqbot-msg-avatar img {
+    width: 100% !important; height: 100% !important;
+    object-fit: cover !important; display: block !important;
+}
+
+.hanaqbot-msg-user, .hanaqbot-msg-bot {
+    padding: 10px 14px !important;
+    font-size: 14px !important; line-height: 1.45 !important;
+    max-width: 80% !important;
+    word-wrap: break-word !important; overflow-wrap: break-word !important;
+}
+
+.hanaqbot-msg-user {
+    background: var(--hanaq-primary) !important;
+    color: var(--hanaq-light) !important;
+    border-radius: 16px 16px 4px 16px !important;
+}
+
+.hanaqbot-msg-bot {
+    background: var(--hanaq-surface) !important;
+    color: var(--hanaq-text) !important;
+    border: 1px solid var(--hanaq-border) !important;
+    border-radius: 16px 16px 16px 4px !important;
+}
+
+.hanaqbot-msg-bot.error {
+    background: var(--hanaq-error-bg) !important;
+    border: 1px solid var(--hanaq-error-border) !important;
+    color: var(--hanaq-error) !important;
+}
+
+.hanaqbot-msg-bot a {
+    color: var(--hanaq-primary) !important;
+    text-decoration: underline !important;
+}
+.hanaqbot-msg-bot a:hover { text-decoration: none !important; }
+
+.hanaqbot-meta {
+    font-size: 10px !important; color: var(--hanaq-text-hint) !important;
+    margin-top: 2px !important; margin-bottom: 4px !important;
+}
+.hanaqbot-meta-bot { padding-left: 38px !important; }
+.hanaqbot-meta-user { text-align: right !important; }
+.hanaqbot-checks { color: var(--hanaq-success-text) !important; margin-left: 2px !important; }
+
+.hanaqbot-msg-bot.typing {
+    display: flex !important; align-items: center !important; gap: 4px !important;
+    padding: 14px !important;
+}
+.hanaqbot-msg-bot.typing .dot {
+    width: 7px !important; height: 7px !important; border-radius: 50% !important;
+    background: #999 !important; opacity: 0.4 !important;
+    animation: hanaqbot-typing 1.2s infinite ease-in-out !important;
+}
+.hanaqbot-msg-bot.typing .dot:nth-child(2) { animation-delay: 0.2s !important; }
+.hanaqbot-msg-bot.typing .dot:nth-child(3) { animation-delay: 0.4s !important; }
+@keyframes hanaqbot-typing {
+    0%, 60%, 100% { opacity: 0.4; transform: translateY(0); }
+    30%           { opacity: 1;   transform: translateY(-4px); }
+}
+
+.hanaqbot-quick-replies {
+    display: flex !important; flex-wrap: wrap !important; gap: 6px !important;
+    margin-top: 8px !important; margin-bottom: 4px !important;
+    padding-left: 34px !important;
+    max-width: 100% !important;
+}
+.hanaqbot-quick-btn {
+    background: var(--hanaq-surface) !important;
+    color: var(--hanaq-primary) !important;
+    border: 1px solid var(--hanaq-primary) !important;
+    border-radius: 16px !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important; font-weight: 500 !important;
+    cursor: pointer !important;
+    line-height: 1.2 !important;
+    transition: background 0.15s, color 0.15s, transform 0.1s !important;
+}
+.hanaqbot-quick-btn:hover, .hanaqbot-quick-btn:focus {
+    background: var(--hanaq-primary) !important;
+    color: var(--hanaq-light) !important;
+    outline: none !important;
+}
+.hanaqbot-quick-btn:active { transform: scale(0.97) !important; }
+
+/* ============================================================
+   PRODUCT CARD
+   ============================================================ */
+.hanaqbot-product-card {
+    background: var(--hanaq-surface) !important;
+    border: 1px solid var(--hanaq-border) !important;
+    border-radius: 12px !important;
+    padding: 12px !important;
+    margin-top: 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+}
+
+.hanaqbot-product-title {
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    color: var(--hanaq-primary) !important;
+    line-height: 1.3 !important;
+}
+
+.hanaqbot-product-badges {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+}
+
+.hanaqbot-badge {
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    padding: 3px 8px !important;
+    border-radius: 8px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+}
+
+.hanaqbot-badge-a {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+}
+.hanaqbot-badge-b {
+    background: #f0f0f0 !important;
+    color: #444444 !important;
+}
+.hanaqbot-badge-c {
+    background: #fef3c7 !important;
+    color: #92400e !important;
+}
+
+.hanaqbot-product-cta {
+    background: var(--hanaq-primary) !important;
+    color: var(--hanaq-light) !important;
+    border: none !important;
+    padding: 8px 12px !important;
+    border-radius: 8px !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    width: 100% !important;
+    transition: opacity 0.15s !important;
+    margin-top: 2px !important;
+}
+.hanaqbot-product-cta:hover { opacity: 0.9 !important; }
+.hanaqbot-product-cta:active { transform: scale(0.98) !important; }
+
+/* ============================================================
+   FILE / PDF CARD (layout horizontal con icono a la izquierda)
+   ============================================================ */
+.hanaqbot-file-card {
+    background: var(--hanaq-surface) !important;
+    border: 1px solid var(--hanaq-border) !important;
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+    margin-top: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+.hanaqbot-file-icon {
+    width: 38px !important; height: 38px !important;
+    background: #fee2e2 !important;
+    color: #b91c1c !important;
+    border-radius: 8px !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    font-size: 18px !important;
+    flex-shrink: 0 !important;
+}
+
+.hanaqbot-file-info {
+    flex-grow: 1 !important;
+    min-width: 0 !important;
+}
+
+.hanaqbot-file-title {
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    color: var(--hanaq-primary) !important;
+    line-height: 1.3 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+.hanaqbot-file-desc {
+    font-size: 10px !important;
+    color: var(--hanaq-text-muted) !important;
+    margin-top: 2px !important;
+    line-height: 1.3 !important;
+}
+
+.hanaqbot-file-cta {
+    background: var(--hanaq-primary) !important;
+    color: var(--hanaq-light) !important;
+    border: none !important;
+    padding: 6px 12px !important;
+    border-radius: 6px !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    transition: opacity 0.15s !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+}
+.hanaqbot-file-cta:hover { opacity: 0.9 !important; }
+.hanaqbot-file-cta:active { transform: scale(0.97) !important; }
+
+/* ============================================================
+   INPUT AREA
+   ============================================================ */
+#hanaqbot-input-area {
+    padding: 12px !important;
+    background: var(--hanaq-surface) !important;
+    border-top: 1px solid var(--hanaq-border-light) !important;
+}
+
+.hanaqbot-input-wrap {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    background: #f5f5f5 !important;
+    border-radius: 22px !important;
+    padding: 4px 4px 4px 16px !important;
+    transition: background 0.15s, box-shadow 0.15s !important;
+}
+.hanaqbot-input-wrap:focus-within {
+    background: var(--hanaq-surface) !important;
+    box-shadow: 0 0 0 2px var(--hanaq-primary-soft) !important;
+}
+
+#hanaqbot-input {
+    flex: 1 !important;
+    height: 36px !important;
+    border: none !important;
+    background: transparent !important;
+    font-size: 14px !important;
+    outline: none !important;
+    color: var(--hanaq-text) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+#hanaqbot-input:disabled { opacity: 0.6 !important; }
+#hanaqbot-input::placeholder { color: var(--hanaq-text-hint) !important; }
+
+#hanaqbot-send {
+    background: var(--hanaq-primary) !important;
+    color: var(--hanaq-light) !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 36px !important; height: 36px !important;
+    min-width: 36px !important; min-height: 36px !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    cursor: pointer !important; flex-shrink: 0 !important;
+    transition: opacity 0.15s, transform 0.1s !important;
+    padding: 0 !important;
+}
+#hanaqbot-send:hover { opacity: 0.9 !important; }
+#hanaqbot-send:active { transform: scale(0.95) !important; }
+#hanaqbot-send:disabled { opacity: 0.4 !important; cursor: not-allowed !important; }
+
+.hanaqbot-send-icon {
+    display: inline-block !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
+    color: var(--hanaq-light) !important;
+    transform: translateX(1px) !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    font-weight: normal !important;
+    pointer-events: none !important;
+}
+
+/* Blindaje del SVG de cerrar contra interferencia del theme padre. */
+#hanaqbot-close svg {
+    width: 20px !important;
+    height: 20px !important;
+    fill: none !important;
+    stroke: currentColor !important;
+    stroke-width: 2 !important;
+    stroke-linecap: round !important;
+    stroke-linejoin: round !important;
+    display: block !important;
+    pointer-events: none !important;
+}
+#hanaqbot-close svg line {
+    fill: none !important;
+    stroke: currentColor !important;
+}
+
+.hanaqbot-microcopia {
+    font-size: 10px !important;
+    color: var(--hanaq-text-hint) !important;
+    text-align: center !important;
+    margin-top: 8px !important;
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 480px) {
+    #hanaqbot-container {
+        width: 100% !important; height: 100% !important;
+        bottom: 0 !important; right: 0 !important; left: 0 !important; top: 0 !important;
+        border-radius: 0 !important; border: none !important;
+        animation: none;
+    }
+    #hanaqbot-trigger { bottom: 15px !important; right: 15px !important; }
+    .hanaqbot-msg-user, .hanaqbot-msg-bot { max-width: 85% !important; }
+}

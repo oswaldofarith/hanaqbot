@@ -1,0 +1,507 @@
+<?php
+/**
+ * Panel de administración con pestañas.
+ *
+ * Pestañas: General · IA · Comportamiento · Base de conocimiento · Campos · Leads · Soporte.
+ *
+ * Las pestañas de ajustes (General/IA/Comportamiento/Conocimiento) viven en un
+ * ÚNICO formulario del Settings API para evitar que al guardar una pestaña se
+ * borren los valores de las demás. Campos, Leads y Soporte se renderizan aparte.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+// ========================================================================
+// MENÚ
+// ========================================================================
+add_action( 'admin_menu', 'hanaqbot_crear_menu' );
+function hanaqbot_crear_menu() {
+    add_menu_page(
+        __( 'Hanaq Bot', 'hanaq-bot' ),
+        __( 'Hanaq Bot', 'hanaq-bot' ),
+        HANAQBOT_CAP,
+        'hanaqbot-settings',
+        'hanaqbot_render_panel',
+        'dashicons-format-chat',
+        100
+    );
+}
+
+// ========================================================================
+// ASSETS DEL ADMIN
+// ========================================================================
+add_action( 'admin_enqueue_scripts', 'hanaqbot_admin_assets' );
+function hanaqbot_admin_assets( $hook ) {
+    if ( 'toplevel_page_hanaqbot-settings' !== $hook ) {
+        return;
+    }
+    wp_enqueue_media();
+}
+
+// ========================================================================
+// REGISTRO DE AJUSTES
+// ========================================================================
+add_action( 'admin_init', 'hanaqbot_registrar_ajustes' );
+function hanaqbot_registrar_ajustes() {
+    $g = HANAQBOT_OPTION_GROUP;
+
+    // --- General ---
+    register_setting( $g, 'hanaqbot_nombre', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => 'Asistente' ) );
+    register_setting( $g, 'hanaqbot_empresa', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_saludo', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
+    register_setting( $g, 'hanaqbot_foto_perfil', array( 'sanitize_callback' => 'esc_url_raw' ) );
+    register_setting( $g, 'hanaqbot_estado_texto', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => 'En línea' ) );
+    register_setting( $g, 'hanaqbot_microcopia', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_color_primario', array( 'sanitize_callback' => 'hanaqbot_sanitize_hex', 'default' => '#003366' ) );
+    register_setting( $g, 'hanaqbot_color_texto', array( 'sanitize_callback' => 'hanaqbot_sanitize_hex', 'default' => '#ffffff' ) );
+
+    // --- IA ---
+    register_setting( $g, 'hanaqbot_modelo_ia', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => 'gemini-2.5-flash' ) );
+    register_setting( $g, 'hanaqbot_api_key', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+
+    // --- Comportamiento ---
+    register_setting( $g, 'hanaqbot_auto_abrir', array( 'sanitize_callback' => 'hanaqbot_sanitize_bool', 'default' => 0 ) );
+    register_setting( $g, 'hanaqbot_auto_abrir_segundos', array( 'sanitize_callback' => 'absint', 'default' => 30 ) );
+    register_setting( $g, 'hanaqbot_quick_replies', array( 'sanitize_callback' => 'sanitize_textarea_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_email_ventas', array( 'sanitize_callback' => 'sanitize_email', 'default' => get_option( 'admin_email' ) ) );
+    register_setting( $g, 'hanaqbot_rate_limit', array( 'sanitize_callback' => 'absint', 'default' => 30 ) );
+
+    // --- Base de conocimiento ---
+    register_setting( $g, 'hanaqbot_descripcion', array( 'sanitize_callback' => 'sanitize_textarea_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_personalidad', array( 'sanitize_callback' => 'sanitize_textarea_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_instrucciones', array( 'sanitize_callback' => 'sanitize_textarea_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_info_extra', array( 'sanitize_callback' => 'sanitize_textarea_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_cta_url', array( 'sanitize_callback' => 'esc_url_raw', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_cta_texto', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
+    register_setting( $g, 'hanaqbot_faqs', array( 'sanitize_callback' => 'hanaqbot_sanitize_faqs', 'default' => array() ) );
+}
+
+/**
+ * Sanitiza un color hexadecimal; si no es válido, lo deja pasar vacío.
+ */
+function hanaqbot_sanitize_hex( $valor ) {
+    $valor = trim( (string) $valor );
+    if ( preg_match( '/^#([a-fA-F0-9]{3}|[a-fA-F0-9]{6})$/', $valor ) ) {
+        return $valor;
+    }
+    return '';
+}
+
+/**
+ * Normaliza un checkbox a 0/1.
+ */
+function hanaqbot_sanitize_bool( $valor ) {
+    return ! empty( $valor ) ? 1 : 0;
+}
+
+/**
+ * Sanitiza el repetidor de FAQ.
+ */
+function hanaqbot_sanitize_faqs( $valor ) {
+    if ( ! is_array( $valor ) ) {
+        return array();
+    }
+    $out = array();
+    foreach ( $valor as $faq ) {
+        $p = isset( $faq['pregunta'] ) ? sanitize_text_field( $faq['pregunta'] ) : '';
+        $r = isset( $faq['respuesta'] ) ? sanitize_textarea_field( $faq['respuesta'] ) : '';
+        if ( '' !== trim( $p ) && '' !== trim( $r ) ) {
+            $out[] = array( 'pregunta' => $p, 'respuesta' => $r );
+        }
+    }
+    return $out;
+}
+
+/**
+ * Modelos de IA disponibles (whitelist).
+ */
+function hanaqbot_modelos_disponibles() {
+    return array(
+        'gemini-2.5-flash'       => 'Gemini 2.5 Flash (rápido, recomendado)',
+        'gemini-2.5-pro'         => 'Gemini 2.5 Pro (más capaz, más lento)',
+        'gemini-2.0-flash'       => 'Gemini 2.0 Flash',
+        'gemini-3-flash-preview' => 'Gemini 3 Flash (preview)',
+    );
+}
+
+// ========================================================================
+// RENDER DEL PANEL
+// ========================================================================
+function hanaqbot_render_panel() {
+    $tab_actual = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'general';
+    $tabs = array(
+        'general'      => __( 'General', 'hanaq-bot' ),
+        'ia'           => __( 'IA', 'hanaq-bot' ),
+        'comportamiento' => __( 'Comportamiento', 'hanaq-bot' ),
+        'conocimiento' => __( 'Base de conocimiento', 'hanaq-bot' ),
+        'campos'       => __( 'Campos', 'hanaq-bot' ),
+        'leads'        => __( 'Leads', 'hanaq-bot' ),
+        'soporte'      => __( 'Soporte', 'hanaq-bot' ),
+    );
+    if ( ! isset( $tabs[ $tab_actual ] ) ) {
+        $tab_actual = 'general';
+    }
+
+    // Pestañas que forman parte del formulario de ajustes.
+    $tabs_ajustes = array( 'general', 'ia', 'comportamiento', 'conocimiento' );
+    $es_tab_ajustes = in_array( $tab_actual, $tabs_ajustes, true );
+    ?>
+    <div class="wrap hanaqbot-wrap">
+        <h1 style="display:flex;align-items:center;gap:10px;">
+            <span class="dashicons dashicons-format-chat" style="font-size:28px;width:28px;height:28px;color:#003366;"></span>
+            <?php esc_html_e( 'Hanaq Bot — Asistente Virtual', 'hanaq-bot' ); ?>
+        </h1>
+
+        <h2 class="nav-tab-wrapper" style="margin-bottom:20px;">
+            <?php foreach ( $tabs as $slug => $label ) : ?>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=hanaqbot-settings&tab=' . $slug ) ); ?>"
+                   class="nav-tab <?php echo $tab_actual === $slug ? 'nav-tab-active' : ''; ?>">
+                    <?php echo esc_html( $label ); ?>
+                </a>
+            <?php endforeach; ?>
+        </h2>
+
+        <?php if ( $es_tab_ajustes ) : ?>
+            <form method="post" action="options.php">
+                <?php settings_fields( HANAQBOT_OPTION_GROUP ); ?>
+
+                <div class="hanaqbot-panel" data-tab="general" <?php echo 'general' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
+                    <?php hanaqbot_render_tab_general(); ?>
+                </div>
+                <div class="hanaqbot-panel" data-tab="ia" <?php echo 'ia' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
+                    <?php hanaqbot_render_tab_ia(); ?>
+                </div>
+                <div class="hanaqbot-panel" data-tab="comportamiento" <?php echo 'comportamiento' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
+                    <?php hanaqbot_render_tab_comportamiento(); ?>
+                </div>
+                <div class="hanaqbot-panel" data-tab="conocimiento" <?php echo 'conocimiento' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
+                    <?php hanaqbot_render_tab_conocimiento(); ?>
+                </div>
+
+                <?php submit_button(); ?>
+            </form>
+        <?php elseif ( 'campos' === $tab_actual ) : ?>
+            <?php hanaqbot_render_tab_campos(); ?>
+        <?php elseif ( 'leads' === $tab_actual ) : ?>
+            <?php hanaqbot_render_tab_leads(); ?>
+        <?php elseif ( 'soporte' === $tab_actual ) : ?>
+            <?php hanaqbot_render_tab_soporte(); ?>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+
+// ========================================================================
+// PESTAÑA: GENERAL
+// ========================================================================
+function hanaqbot_render_tab_general() {
+    $foto_actual  = get_option( 'hanaqbot_foto_perfil' );
+    $foto_preview = ! empty( $foto_actual ) ? $foto_actual : HANAQBOT_URL . 'assets/img/default-bot.svg';
+    ?>
+    <table class="form-table">
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Nombre del asistente', 'hanaq-bot' ); ?></th>
+            <td><input type="text" name="hanaqbot_nombre" value="<?php echo esc_attr( get_option( 'hanaqbot_nombre', 'Asistente' ) ); ?>" class="regular-text"></td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Nombre del negocio', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="text" name="hanaqbot_empresa" value="<?php echo esc_attr( get_option( 'hanaqbot_empresa', '' ) ); ?>" class="regular-text">
+                <p class="description"><?php esc_html_e( 'Si lo dejas vacío se usa el nombre del sitio.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Foto de perfil', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="text" name="hanaqbot_foto_perfil" id="hanaqbot_foto_perfil" value="<?php echo esc_attr( $foto_actual ); ?>" class="regular-text">
+                <button type="button" class="button" id="hanaqbot_btn_foto"><?php esc_html_e( 'Biblioteca', 'hanaq-bot' ); ?></button>
+                <div style="margin-top:10px;"><img id="hanaqbot_preview_foto" src="<?php echo esc_url( $foto_preview ); ?>" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:1px solid #e5e7eb;"></div>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Mensaje de saludo', 'hanaq-bot' ); ?></th>
+            <td>
+                <textarea name="hanaqbot_saludo" rows="3" class="large-text"><?php echo esc_textarea( get_option( 'hanaqbot_saludo', '¡Hola! Soy {bot_name}, el asistente virtual de {company_name}. ¿En qué puedo ayudarte hoy?' ) ); ?></textarea>
+                <p class="description"><?php esc_html_e( 'Usa', 'hanaq-bot' ); ?> <code>{bot_name}</code> <?php esc_html_e( 'y', 'hanaq-bot' ); ?> <code>{company_name}</code>.</p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Texto de estado', 'hanaq-bot' ); ?></th>
+            <td><input type="text" name="hanaqbot_estado_texto" value="<?php echo esc_attr( get_option( 'hanaqbot_estado_texto', 'En línea' ) ); ?>" class="regular-text"></td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Microcopia bajo el input', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="text" name="hanaqbot_microcopia" value="<?php echo esc_attr( get_option( 'hanaqbot_microcopia', '' ) ); ?>" class="regular-text">
+                <p class="description"><?php esc_html_e( 'Ej. "Tus datos están protegidos". Déjalo vacío para ocultarlo.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Colores', 'hanaq-bot' ); ?></th>
+            <td>
+                <?php esc_html_e( 'Fondo:', 'hanaq-bot' ); ?>
+                <input type="text" name="hanaqbot_color_primario" value="<?php echo esc_attr( get_option( 'hanaqbot_color_primario', '#003366' ) ); ?>" style="width:100px;">
+                &nbsp;&nbsp;<?php esc_html_e( 'Texto:', 'hanaq-bot' ); ?>
+                <input type="text" name="hanaqbot_color_texto" value="<?php echo esc_attr( get_option( 'hanaqbot_color_texto', '#ffffff' ) ); ?>" style="width:100px;">
+                <p class="description"><?php esc_html_e( 'Formato hexadecimal, ej. #003366.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+    </table>
+
+    <script>
+    jQuery(function($){
+        $('#hanaqbot_btn_foto').on('click', function(e){
+            e.preventDefault();
+            var uploader = wp.media({ title: 'Foto del asistente', button: { text: 'Usar esta imagen' }, multiple: false })
+                .on('select', function(){
+                    var att = uploader.state().get('selection').first().toJSON();
+                    $('#hanaqbot_foto_perfil').val(att.url);
+                    $('#hanaqbot_preview_foto').attr('src', att.url);
+                }).open();
+        });
+    });
+    </script>
+    <?php
+}
+
+// ========================================================================
+// PESTAÑA: IA
+// ========================================================================
+function hanaqbot_render_tab_ia() {
+    $modelo_actual = get_option( 'hanaqbot_modelo_ia', 'gemini-2.5-flash' );
+    ?>
+    <table class="form-table">
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Modelo de IA', 'hanaq-bot' ); ?></th>
+            <td>
+                <select name="hanaqbot_modelo_ia">
+                    <?php foreach ( hanaqbot_modelos_disponibles() as $val => $label ) : ?>
+                        <option value="<?php echo esc_attr( $val ); ?>" <?php selected( $modelo_actual, $val ); ?>><?php echo esc_html( $label ); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="description"><?php esc_html_e( 'Modelo de Google Gemini usado para responder.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'API Key de Google Gemini', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="password" name="hanaqbot_api_key" value="<?php echo esc_attr( get_option( 'hanaqbot_api_key' ) ); ?>" class="regular-text" autocomplete="off">
+                <p class="description">
+                    <?php esc_html_e( 'Consíguela en', 'hanaq-bot' ); ?>
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
+                </p>
+            </td>
+        </tr>
+    </table>
+    <?php
+}
+
+// ========================================================================
+// PESTAÑA: COMPORTAMIENTO
+// ========================================================================
+function hanaqbot_render_tab_comportamiento() {
+    $auto     = (int) get_option( 'hanaqbot_auto_abrir', 0 );
+    $segundos = (int) get_option( 'hanaqbot_auto_abrir_segundos', 30 );
+    ?>
+    <table class="form-table">
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Apertura automática del chat', 'hanaq-bot' ); ?></th>
+            <td>
+                <!-- hidden antes del checkbox: garantiza que el "0" se envíe cuando está desmarcado -->
+                <input type="hidden" name="hanaqbot_auto_abrir" value="0">
+                <label>
+                    <input type="checkbox" name="hanaqbot_auto_abrir" value="1" <?php checked( $auto, 1 ); ?>>
+                    <?php esc_html_e( 'Abrir el chat solo tras unos segundos en la página', 'hanaq-bot' ); ?>
+                </label>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Segundos antes de abrir', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="number" name="hanaqbot_auto_abrir_segundos" value="<?php echo esc_attr( $segundos ); ?>" min="3" max="300" style="width:90px;"> <?php esc_html_e( 'segundos', 'hanaq-bot' ); ?>
+                <p class="description"><?php esc_html_e( 'Recomendado: 30 segundos. Solo aplica si la apertura automática está activa. Se abre una sola vez por sesión.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Respuestas rápidas', 'hanaq-bot' ); ?></th>
+            <td>
+                <textarea name="hanaqbot_quick_replies" rows="4" class="large-text" placeholder="Ver productos&#10;Tengo una duda&#10;Hablar con un asesor"><?php echo esc_textarea( get_option( 'hanaqbot_quick_replies', '' ) ); ?></textarea>
+                <p class="description"><?php esc_html_e( 'Botones que aparecen bajo el saludo. Una opción por línea. Déjalo vacío para no mostrar ninguno.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Email para leads', 'hanaq-bot' ); ?></th>
+            <td><input type="email" name="hanaqbot_email_ventas" value="<?php echo esc_attr( get_option( 'hanaqbot_email_ventas', get_option( 'admin_email' ) ) ); ?>" class="regular-text"></td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Límite de mensajes por hora', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="number" name="hanaqbot_rate_limit" value="<?php echo esc_attr( get_option( 'hanaqbot_rate_limit', 30 ) ); ?>" min="0" max="500" style="width:90px;">
+                <p class="description"><?php esc_html_e( 'Mensajes que un mismo visitante puede enviar por hora. 0 = sin límite. Protege tu cuota de API.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+    </table>
+    <?php
+}
+
+// ========================================================================
+// PESTAÑA: BASE DE CONOCIMIENTO
+// ========================================================================
+function hanaqbot_render_tab_conocimiento() {
+    $faqs = hanaqbot_obtener_faqs();
+    ?>
+    <table class="form-table">
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Descripción del negocio', 'hanaq-bot' ); ?></th>
+            <td>
+                <textarea name="hanaqbot_descripcion" rows="4" class="large-text" placeholder="<?php esc_attr_e( '¿A qué se dedica tu negocio? Productos/servicios, propuesta de valor, a quién atiende...', 'hanaq-bot' ); ?>"><?php echo esc_textarea( get_option( 'hanaqbot_descripcion', '' ) ); ?></textarea>
+                <p class="description"><?php esc_html_e( 'El asistente usa esto como contexto base de quién eres y qué ofreces.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Personalidad y tono', 'hanaq-bot' ); ?></th>
+            <td>
+                <textarea name="hanaqbot_personalidad" rows="4" class="large-text" placeholder="<?php esc_attr_e( 'Opcional. Ej: cercano y profesional, trato de tú, frases cortas, 1-2 emojis máximo...', 'hanaq-bot' ); ?>"><?php echo esc_textarea( get_option( 'hanaqbot_personalidad', '' ) ); ?></textarea>
+                <p class="description"><?php esc_html_e( 'Déjalo vacío para usar un tono por defecto cercano y profesional.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Instrucciones de venta', 'hanaq-bot' ); ?></th>
+            <td>
+                <textarea name="hanaqbot_instrucciones" rows="4" class="large-text" placeholder="<?php esc_attr_e( 'Opcional. Cómo quieres que atienda y cierre: prioridades, qué recomendar, qué evitar...', 'hanaq-bot' ); ?>"><?php echo esc_textarea( get_option( 'hanaqbot_instrucciones', '' ) ); ?></textarea>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Información adicional', 'hanaq-bot' ); ?></th>
+            <td>
+                <textarea name="hanaqbot_info_extra" rows="4" class="large-text" placeholder="<?php esc_attr_e( 'Horarios, ubicación, formas de pago, políticas, datos que el bot deba conocer...', 'hanaq-bot' ); ?>"><?php echo esc_textarea( get_option( 'hanaqbot_info_extra', '' ) ); ?></textarea>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Enlace de acción / contacto', 'hanaq-bot' ); ?></th>
+            <td>
+                <?php esc_html_e( 'URL:', 'hanaq-bot' ); ?>
+                <input type="url" name="hanaqbot_cta_url" value="<?php echo esc_attr( get_option( 'hanaqbot_cta_url', '' ) ); ?>" class="regular-text" placeholder="https://">
+                <br style="margin-bottom:6px;">
+                <?php esc_html_e( 'Texto:', 'hanaq-bot' ); ?>
+                <input type="text" name="hanaqbot_cta_texto" value="<?php echo esc_attr( get_option( 'hanaqbot_cta_texto', '' ) ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Ej. Agenda una cita', 'hanaq-bot' ); ?>">
+                <p class="description"><?php esc_html_e( 'Enlace al que el bot dirige para dar el siguiente paso (formulario, WhatsApp, contacto...).', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+    </table>
+
+    <h3><?php esc_html_e( 'Preguntas frecuentes', 'hanaq-bot' ); ?></h3>
+    <p class="description"><?php esc_html_e( 'El asistente responde usando estas preguntas y respuestas.', 'hanaq-bot' ); ?></p>
+
+    <div id="hanaqbot_faqs_wrap" style="max-width:820px;">
+        <?php
+        if ( empty( $faqs ) ) {
+            $faqs = array( array( 'pregunta' => '', 'respuesta' => '' ) );
+        }
+        $i = 0;
+        foreach ( $faqs as $faq ) :
+            ?>
+            <div class="hanaqbot-faq-row" style="display:flex;gap:10px;margin-bottom:10px;align-items:flex-start;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:12px;">
+                <div style="flex:1 1 40%;">
+                    <input type="text" name="hanaqbot_faqs[<?php echo (int) $i; ?>][pregunta]" value="<?php echo esc_attr( $faq['pregunta'] ); ?>" class="widefat" placeholder="<?php esc_attr_e( 'Pregunta', 'hanaq-bot' ); ?>">
+                </div>
+                <div style="flex:1 1 55%;">
+                    <textarea name="hanaqbot_faqs[<?php echo (int) $i; ?>][respuesta]" rows="2" class="widefat" placeholder="<?php esc_attr_e( 'Respuesta', 'hanaq-bot' ); ?>"><?php echo esc_textarea( $faq['respuesta'] ); ?></textarea>
+                </div>
+                <button type="button" class="button hanaqbot-faq-del" title="<?php esc_attr_e( 'Quitar', 'hanaq-bot' ); ?>">✕</button>
+            </div>
+            <?php
+            $i++;
+        endforeach;
+        ?>
+    </div>
+    <p>
+        <button type="button" class="button button-secondary" id="hanaqbot_faq_add">+ <?php esc_html_e( 'Agregar pregunta', 'hanaq-bot' ); ?></button>
+    </p>
+
+    <script>
+    (function(){
+        var wrap = document.getElementById('hanaqbot_faqs_wrap');
+        var addBtn = document.getElementById('hanaqbot_faq_add');
+        if (!wrap || !addBtn) return;
+
+        function reindex(){
+            wrap.querySelectorAll('.hanaqbot-faq-row').forEach(function(row, idx){
+                row.querySelectorAll('input, textarea').forEach(function(el){
+                    el.name = el.name.replace(/hanaqbot_faqs\[\d+\]/, 'hanaqbot_faqs[' + idx + ']');
+                });
+            });
+        }
+
+        addBtn.addEventListener('click', function(){
+            var rows = wrap.querySelectorAll('.hanaqbot-faq-row');
+            var idx = rows.length;
+            var div = document.createElement('div');
+            div.className = 'hanaqbot-faq-row';
+            div.style.cssText = 'display:flex;gap:10px;margin-bottom:10px;align-items:flex-start;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:12px;';
+            div.innerHTML = '<div style="flex:1 1 40%;"><input type="text" name="hanaqbot_faqs['+idx+'][pregunta]" class="widefat" placeholder="Pregunta"></div>'
+                + '<div style="flex:1 1 55%;"><textarea name="hanaqbot_faqs['+idx+'][respuesta]" rows="2" class="widefat" placeholder="Respuesta"></textarea></div>'
+                + '<button type="button" class="button hanaqbot-faq-del" title="Quitar">✕</button>';
+            wrap.appendChild(div);
+        });
+
+        wrap.addEventListener('click', function(e){
+            if (e.target.classList.contains('hanaqbot-faq-del')){
+                var row = e.target.closest('.hanaqbot-faq-row');
+                if (wrap.querySelectorAll('.hanaqbot-faq-row').length > 1){
+                    row.remove();
+                } else {
+                    row.querySelectorAll('input, textarea').forEach(function(el){ el.value=''; });
+                }
+                reindex();
+            }
+        });
+    })();
+    </script>
+    <?php
+}
+
+// ========================================================================
+// PESTAÑA: SOPORTE
+// ========================================================================
+function hanaqbot_render_tab_soporte() {
+    ?>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+
+        <!-- Banner HANAQ Pro -->
+        <div style="flex:1 1 440px;min-width:380px;background:linear-gradient(135deg,#003366 0%,#0059b3 100%);color:#fff;border-radius:14px;padding:28px;box-shadow:0 8px 24px rgba(0,51,102,0.25);">
+            <h2 style="color:#fff;margin-top:0;font-size:22px;">
+                <?php esc_html_e( '¿Quieres llevar tu asistente a otro nivel?', 'hanaq-bot' ); ?>
+            </h2>
+            <p style="font-size:15px;opacity:0.95;line-height:1.5;">
+                <?php esc_html_e( 'Convierte este chat en una plataforma multicanal con una app dedicada para tu equipo.', 'hanaq-bot' ); ?>
+            </p>
+            <ul style="list-style:none;padding:0;margin:18px 0;font-size:14px;line-height:1.9;">
+                <li>✓ <?php esc_html_e( 'WhatsApp, Instagram y Messenger en una sola bandeja', 'hanaq-bot' ); ?></li>
+                <li>✓ <?php esc_html_e( 'Derivación a un agente humano en vivo', 'hanaq-bot' ); ?></li>
+                <li>✓ <?php esc_html_e( 'App dedicada para gestionar conversaciones y leads', 'hanaq-bot' ); ?></li>
+                <li>✓ <?php esc_html_e( 'Reportes y métricas de conversión', 'hanaq-bot' ); ?></li>
+                <li>✓ <?php esc_html_e( 'Entrenamiento del bot con tus documentos', 'hanaq-bot' ); ?></li>
+            </ul>
+            <a href="https://hanaq.ec" target="_blank" rel="noopener" style="display:inline-block;background:#fff;color:#003366;font-weight:700;padding:12px 24px;border-radius:8px;text-decoration:none;">
+                <?php esc_html_e( 'Quiero la versión Pro →', 'hanaq-bot' ); ?>
+            </a>
+        </div>
+
+        <!-- Info de contacto -->
+        <div style="flex:0 0 320px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:24px;">
+            <h2 style="margin-top:0;"><?php esc_html_e( 'Soporte del plugin', 'hanaq-bot' ); ?></h2>
+            <p><?php esc_html_e( '¿Necesitas ayuda, correcciones o mejoras? Escríbenos:', 'hanaq-bot' ); ?></p>
+            <p style="line-height:1.9;">
+                <strong><?php esc_html_e( 'Desarrollado por:', 'hanaq-bot' ); ?></strong>
+                <a href="https://hanaq.ec" target="_blank" rel="noopener" style="font-weight:700;color:#003366;text-decoration:none;">HANAQ</a><br>
+                <strong><?php esc_html_e( 'Web:', 'hanaq-bot' ); ?></strong> <a href="https://hanaq.ec" target="_blank" rel="noopener">hanaq.ec</a><br>
+                <strong><?php esc_html_e( 'Correo:', 'hanaq-bot' ); ?></strong> <a href="mailto:info@hanaq.ec">info@hanaq.ec</a><br>
+                <strong><?php esc_html_e( 'Versión:', 'hanaq-bot' ); ?></strong> <?php echo esc_html( HANAQBOT_VERSION ); ?>
+            </p>
+        </div>
+    </div>
+    <?php
+}

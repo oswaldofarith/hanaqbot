@@ -1,0 +1,30 @@
+# Dependencias
+node_modules/
+vendor/
+
+# Artefactos de build / empaquetado
+*.zip
+build/
+dist/
+
+# Entorno local de WordPress
+wp-env.override.json
+.wp-env.json
+*.sql
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.idea/
+.vscode/
+*.sublime-*
+
+# Logs y temporales
+*.log
+*.tmp
+*.bak
+
+# Configuración sensible (por si acaso)
+.env

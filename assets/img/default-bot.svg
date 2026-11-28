@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Asistente virtual">
+  <defs>
+    <linearGradient id="hb-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0059b3"/>
+      <stop offset="1" stop-color="#003366"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="64" fill="url(#hb-bg)"/>
+  <!-- Cabeza del asistente -->
+  <rect x="38" y="44" width="52" height="42" rx="12" fill="#ffffff"/>
+  <!-- Antena -->
+  <line x1="64" y1="30" x2="64" y2="44" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="64" cy="28" r="5" fill="#ffffff"/>
+  <!-- Ojos -->
+  <circle cx="54" cy="63" r="5.5" fill="#003366"/>
+  <circle cx="74" cy="63" r="5.5" fill="#003366"/>
+  <!-- Sonrisa -->
+  <path d="M52 74 Q64 83 76 74" fill="none" stroke="#003366" stroke-width="4" stroke-linecap="round"/>
+</svg>
