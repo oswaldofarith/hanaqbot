@@ -47,6 +47,7 @@ Características:
    Plugins > Añadir nuevo > Subir plugin).
 2. Activa el plugin.
 3. Ve a "Hanaq Bot" en el menú del admin y configura:
+   - Pestaña General › Módulos: elige si usas el asistente, el SEO o ambos.
    - Pestaña IA: pega tu API Key de Google Gemini.
    - Pestaña General: nombre, foto, colores, saludo.
    - Pestaña Base de conocimiento: describe tu negocio y agrega FAQ.
@@ -59,6 +60,8 @@ Características:
 
 = 3.1.0 =
 * Nuevo módulo SEO (pestaña SEO, caja en el editor, columna «SEO» en los listados).
+* Interruptores en General › Módulos para activar o desactivar por separado el
+  asistente virtual y el SEO automático, sin perder los ajustes ni los datos.
 * La API Key de Gemini se envía en una cabecera en lugar de en la URL.
 
 = 3.0.0 =

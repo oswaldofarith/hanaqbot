@@ -29,6 +29,18 @@ function hanaqbot_rate_key() {
  */
 function hanaqbot_process_query( WP_REST_Request $request ) {
 
+    // --- Asistente apagado: no se gasta cuota aunque alguien llame directo al endpoint
+    //     (o una página en caché todavía cargue el widget). ---
+    if ( ! hanaqbot_agente_activo() ) {
+        return new WP_REST_Response(
+            array(
+                'respuesta' => 'El asistente no está disponible en este momento.',
+                'status'    => 'error',
+            ),
+            503
+        );
+    }
+
     // --- Rate limiting por IP/hora ---
     $limite = (int) get_option( 'hanaqbot_rate_limit', 30 );
     if ( $limite > 0 ) {

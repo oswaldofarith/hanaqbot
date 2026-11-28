@@ -69,6 +69,15 @@ y 403 (sesión) se manejan en el cliente.
 
 ## Detalles del panel
 
+- **Módulos** (arriba de la pestaña General): `hanaqbot_agente_activo` (chat) y
+  `hanaqbot_seo_activo` (SEO), ambos activos por defecto. Se consultan con
+  `hanaqbot_agente_activo()` (`frontend.php`) y `hanaqbot_seo_activo()`
+  (`seo.php`). Asistente apagado: no se encola el widget y el endpoint REST
+  responde 503 sin llamar a Gemini (por si una página en caché aún lo carga).
+  SEO apagado: no hay salida en el front, ni caja/columna en el admin, ni IA
+  automática, y el AJAX del SEO responde 400. Los datos guardados se conservan.
+  El interruptor del SEO está SOLO en General: cada opción debe aparecer una
+  única vez en el formulario único, o los valores se pisan.
 - Las pestañas **General, IA, Comportamiento, Base de conocimiento, SEO** son UN
   solo formulario del Settings API (evita que guardar una pestaña borre las otras).
   Las opciones SEO se registran en `settings.php` con los sanitizadores de

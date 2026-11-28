@@ -487,8 +487,13 @@ function hanaqbot_render_tab_seo() {
         <tr valign="top">
             <th scope="row"><?php esc_html_e( 'Módulo SEO', 'hanaq-bot' ); ?></th>
             <td>
-                <input type="hidden" name="hanaqbot_seo_activo" value="0">
-                <label><input type="checkbox" name="hanaqbot_seo_activo" value="1" <?php checked( (int) $o( 'hanaqbot_seo_activo' ), 1 ); ?>> <?php esc_html_e( 'Activar el SEO automático', 'hanaq-bot' ); ?></label>
+                <?php // El interruptor vive en General › Módulos: un mismo campo dos veces en el formulario único se pisaría. ?>
+                <?php if ( hanaqbot_seo_activo() ) : ?>
+                    <span style="color:#00a32a;font-weight:600;">●</span> <?php esc_html_e( 'Activo', 'hanaq-bot' ); ?>
+                <?php else : ?>
+                    <span style="color:#8c8f94;">●</span> <?php esc_html_e( 'Desactivado: los ajustes de abajo no se aplican hasta que lo actives.', 'hanaq-bot' ); ?>
+                <?php endif; ?>
+                — <a href="<?php echo esc_url( admin_url( 'admin.php?page=hanaqbot-settings&tab=general' ) ); ?>"><?php esc_html_e( 'cambiar en General › Módulos', 'hanaq-bot' ); ?></a>
             </td>
         </tr>
         <tr valign="top">
@@ -743,7 +748,7 @@ function hanaqbot_render_tab_seo() {
         ?>
         <p class="description"><?php esc_html_e( 'Genera con IA lo que falta, uno por uno. Solo completa campos vacíos. Puedes cerrar la página para detenerlo; lo ya procesado queda guardado.', 'hanaq-bot' ); ?></p>
         <p>
-            <button type="button" class="button button-primary" id="hanaqbot-seo-lote-iniciar" <?php disabled( ! hanaqbot_seo_ia_disponible() || 0 === $total ); ?>><?php esc_html_e( 'Generar con IA lo que falta', 'hanaq-bot' ); ?></button>
+            <button type="button" class="button button-primary" id="hanaqbot-seo-lote-iniciar" <?php disabled( ! hanaqbot_seo_activo() || ! hanaqbot_seo_ia_disponible() || 0 === $total ); ?>><?php esc_html_e( 'Generar con IA lo que falta', 'hanaq-bot' ); ?></button>
             <button type="button" class="button" id="hanaqbot-seo-lote-detener" hidden><?php esc_html_e( 'Detener', 'hanaq-bot' ); ?></button>
         </p>
         <?php if ( ! hanaqbot_seo_ia_disponible() ) : ?>

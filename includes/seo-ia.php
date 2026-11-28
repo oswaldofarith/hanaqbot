@@ -346,8 +346,18 @@ function hanaqbot_seo_ejecutar_auto( $post_id ) {
  * Valida la petición AJAX del editor y arma los datos con lo que hay en
  * pantalla (aunque no esté guardado).
  */
+/**
+ * Corta la petición AJAX si el módulo SEO está apagado (General › Módulos).
+ */
+function hanaqbot_seo_ajax_exigir_activo() {
+    if ( ! hanaqbot_seo_activo() ) {
+        wp_send_json_error( array( 'mensaje' => __( 'El SEO automático está desactivado (Hanaq Bot › General › Módulos).', 'hanaq-bot' ) ), 400 );
+    }
+}
+
 function hanaqbot_seo_ajax_datos() {
     check_ajax_referer( 'hanaqbot_seo', 'nonce' );
+    hanaqbot_seo_ajax_exigir_activo();
     $post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
     if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) ) {
         wp_send_json_error( array( 'mensaje' => __( 'No tienes permiso para editar este contenido.', 'hanaq-bot' ) ), 403 );
@@ -448,6 +458,7 @@ function hanaqbot_seo_contar_pendientes() {
 add_action( 'wp_ajax_hanaqbot_seo_pendientes', 'hanaqbot_seo_ajax_pendientes' );
 function hanaqbot_seo_ajax_pendientes() {
     check_ajax_referer( 'hanaqbot_seo', 'nonce' );
+    hanaqbot_seo_ajax_exigir_activo();
     if ( ! current_user_can( HANAQBOT_CAP ) ) {
         wp_send_json_error( array( 'mensaje' => __( 'Sin permisos.', 'hanaq-bot' ) ), 403 );
     }
@@ -462,6 +473,7 @@ function hanaqbot_seo_ajax_pendientes() {
 add_action( 'wp_ajax_hanaqbot_seo_lote', 'hanaqbot_seo_ajax_lote' );
 function hanaqbot_seo_ajax_lote() {
     check_ajax_referer( 'hanaqbot_seo', 'nonce' );
+    hanaqbot_seo_ajax_exigir_activo();
     $post_id = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
     if ( ! current_user_can( HANAQBOT_CAP ) || ! $post_id || ! current_user_can( 'edit_post', $post_id ) ) {
         wp_send_json_error( array( 'mensaje' => __( 'Sin permisos.', 'hanaq-bot' ) ), 403 );

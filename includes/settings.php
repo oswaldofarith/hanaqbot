@@ -47,6 +47,10 @@ add_action( 'admin_init', 'hanaqbot_registrar_ajustes' );
 function hanaqbot_registrar_ajustes() {
     $g = HANAQBOT_OPTION_GROUP;
 
+    // --- Módulos (pestaña General) ---
+    register_setting( $g, 'hanaqbot_agente_activo', array( 'sanitize_callback' => 'hanaqbot_sanitize_bool', 'default' => 1 ) );
+    // hanaqbot_seo_activo se registra con el resto de opciones SEO (más abajo).
+
     // --- General ---
     register_setting( $g, 'hanaqbot_nombre', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => 'Asistente' ) );
     register_setting( $g, 'hanaqbot_empresa', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
@@ -205,6 +209,8 @@ function hanaqbot_render_panel() {
             <?php endforeach; ?>
         </h2>
 
+        <?php hanaqbot_aviso_modulos_apagados( $tab_actual ); ?>
+
         <?php if ( $es_tab_ajustes ) : ?>
             <form method="post" action="options.php">
                 <?php settings_fields( HANAQBOT_OPTION_GROUP ); ?>
@@ -238,6 +244,38 @@ function hanaqbot_render_panel() {
     <?php
 }
 
+/**
+ * Aviso bajo las pestañas cuando el asistente o el SEO están apagados.
+ * En la pestaña General no se muestra: ahí están los interruptores.
+ */
+function hanaqbot_aviso_modulos_apagados( $tab_actual ) {
+    if ( 'general' === $tab_actual ) {
+        return;
+    }
+    $apagados = array();
+    if ( ! hanaqbot_agente_activo() ) {
+        $apagados[] = __( 'el asistente virtual (no aparece en el sitio)', 'hanaq-bot' );
+    }
+    if ( ! hanaqbot_seo_activo() ) {
+        $apagados[] = __( 'el SEO automático', 'hanaq-bot' );
+    }
+    if ( empty( $apagados ) ) {
+        return;
+    }
+    $url = admin_url( 'admin.php?page=hanaqbot-settings&tab=general' );
+    ?>
+    <div class="notice notice-info inline" style="margin:0 0 16px;">
+        <p>
+            <?php
+            /* translators: %s lista de módulos apagados */
+            printf( esc_html__( 'Está desactivado %s.', 'hanaq-bot' ), esc_html( implode( __( ' y ', 'hanaq-bot' ), $apagados ) ) );
+            ?>
+            <a href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Cambiar en General › Módulos', 'hanaq-bot' ); ?></a>
+        </p>
+    </div>
+    <?php
+}
+
 // ========================================================================
 // PESTAÑA: GENERAL
 // ========================================================================
@@ -245,6 +283,35 @@ function hanaqbot_render_tab_general() {
     $foto_actual  = get_option( 'hanaqbot_foto_perfil' );
     $foto_preview = ! empty( $foto_actual ) ? $foto_actual : HANAQBOT_URL . 'assets/img/default-bot.svg';
     ?>
+    <h2><?php esc_html_e( 'Módulos', 'hanaq-bot' ); ?></h2>
+    <table class="form-table">
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Asistente virtual', 'hanaq-bot' ); ?></th>
+            <td>
+                <!-- hidden antes del checkbox: garantiza que el "0" se envíe cuando está desmarcado -->
+                <input type="hidden" name="hanaqbot_agente_activo" value="0">
+                <label>
+                    <input type="checkbox" name="hanaqbot_agente_activo" value="1" <?php checked( hanaqbot_agente_activo() ); ?>>
+                    <?php esc_html_e( 'Mostrar el chat con IA en el sitio', 'hanaq-bot' ); ?>
+                </label>
+                <p class="description"><?php esc_html_e( 'Desactivado: el chat no se carga en ninguna página y no responde consultas. Los ajustes, la base de conocimiento y los leads ya captados se conservan.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'SEO automático', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="hidden" name="hanaqbot_seo_activo" value="0">
+                <label>
+                    <input type="checkbox" name="hanaqbot_seo_activo" value="1" <?php checked( hanaqbot_seo_activo() ); ?>>
+                    <?php esc_html_e( 'Aplicar SEO a productos y páginas', 'hanaq-bot' ); ?>
+                </label>
+                <p class="description"><?php esc_html_e( 'Desactivado: no se imprimen etiquetas SEO ni datos estructurados, desaparece la caja SEO del editor y la IA no genera nada al publicar. Los títulos y descripciones ya guardados se conservan.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+    </table>
+    <p class="description"><?php esc_html_e( 'La API Key de la pestaña IA la usan ambos módulos.', 'hanaq-bot' ); ?></p>
+
+    <h2><?php esc_html_e( 'Asistente virtual', 'hanaq-bot' ); ?></h2>
     <table class="form-table">
         <tr valign="top">
             <th scope="row"><?php esc_html_e( 'Nombre del asistente', 'hanaq-bot' ); ?></th>
