@@ -20,15 +20,22 @@ se ingresa desde el panel de ajustes, no está escrita en el código.
 hanaq-bot/
 ├── hanaq-bot.php          Bootstrap: constantes, includes, activación (tabla leads)
 ├── includes/
+│   ├── gemini.php         Cliente de Gemini compartido (hanaqbot_gemini_generar / _json)
 │   ├── leads.php          Tabla {prefix}hanaqbot_leads, guardado, listado, export CSV
 │   ├── knowledge.php      Base de conocimiento + construcción del prompt del sistema
 │   ├── fields.php         Gestor de campos de producto SIN ACF (meta box + shortcode)
+│   ├── seo.php            SEO: opciones, detección de otros plugins, <head>, JSON-LD, alt, sync
+│   ├── seo-analisis.php   SEO: análisis on-page y puntaje 0-100
+│   ├── seo-ia.php         SEO: generación con IA, auto al publicar (WP-Cron), AJAX, lote
+│   ├── seo-admin.php      SEO: caja del editor, columna del listado, pestaña "SEO"
 │   ├── settings.php       Panel con pestañas (Settings API)
 │   ├── frontend.php       Enqueue + wp_localize_script (contrato de datos para app.js)
-│   └── rest.php           Endpoint REST + llamada a Gemini + parseo de leads
+│   └── rest.php           Endpoint REST del chat + parseo de leads
 ├── assets/
 │   ├── js/app.js          Widget de chat (vanilla JS)
+│   ├── js/seo-admin.js    Caja SEO del editor + lote de la pestaña SEO (vanilla JS)
 │   ├── css/style.css      Estilos del widget
+│   ├── css/seo-admin.css  Estilos del módulo SEO en el admin
 │   └── img/default-bot.svg Avatar por defecto
 └── CLAUDE.md
 ```
@@ -40,6 +47,10 @@ hanaq-bot/
 - **Opciones:** `get_option('hanaqbot_*')`, todas registradas en el grupo
   `HANAQBOT_OPTION_GROUP` (constante) en `settings.php`.
 - **Meta de producto:** prefijo `HANAQBOT_META_PREFIX` (`_hanaqbot_`).
+- **Meta SEO:** prefijo `HANAQBOT_SEO_PREFIX` (`_hanaqbotseo_`), distinto para que
+  un campo personalizado con clave `seo_*` no choque.
+- **Gemini:** toda llamada pasa por `hanaqbot_gemini_generar()` (la API Key va en
+  la cabecera `x-goog-api-key`, nunca en la URL).
 - **REST namespace:** constante `HANAQBOT_REST_NS` (`hanaqbot/v1`).
 - **Capacidad admin:** constante `HANAQBOT_CAP` (`manage_options`).
 - **Idioma del código y la UI:** español. Text domain `hanaq-bot`.
@@ -58,8 +69,11 @@ y 403 (sesión) se manejan en el cliente.
 
 ## Detalles del panel
 
-- Las pestañas **General, IA, Comportamiento, Base de conocimiento** son UN solo
-  formulario del Settings API (evita que guardar una pestaña borre las otras).
+- Las pestañas **General, IA, Comportamiento, Base de conocimiento, SEO** son UN
+  solo formulario del Settings API (evita que guardar una pestaña borre las otras).
+  Las opciones SEO se registran en `settings.php` con los sanitizadores de
+  `seo-admin.php` y los defaults de `hanaqbot_seo_defaults()`; en el front se leen
+  con `hanaqbot_seo_opt()` (ahí no corre `register_setting`).
 - **Campos** y **Leads** se guardan/exportan por `admin-post.php` con sus
   propios nonces.
 - Checkbox `hanaqbot_auto_abrir`: usa `<input type="hidden" value="0">` antes del
@@ -78,6 +92,41 @@ Se guardan en la opción `hanaqbot_campos`. Se renderizan como meta box nativa e
 el producto y se imprimen con `[hanaq_campo campo="clave"]`. El bot los inyecta
 en el catálogo.
 
+## Módulo SEO
+
+Pestaña **SEO** + caja **«SEO — Hanaq Bot»** en productos/páginas (y entradas u
+otros tipos si se marcan). Meta por entrada: `titulo`, `descripcion`, `keyword`,
+`noindex`, `puntaje`, `origen` (manual|ia), `error` (último fallo de la IA
+automática), `sync` (últimos valores copiados a un plugin externo).
+
+- **Salida en el front** (`seo.php`): título (`pre_get_document_title`), meta
+  descripción, Open Graph/Twitter, `wp_robots` (noindex), exclusión del sitemap
+  nativo y JSON-LD en `wp_footer` prioridad 20 (Organization, WebSite, WebPage,
+  BreadcrumbList, BlogPosting). Si no hay descripción propia se usa la
+  descripción corta / extracto y luego los `<p>` del contenido.
+- **Producto:** NO se imprime un Product propio; se enriquece el de WooCommerce
+  con el filtro `woocommerce_structured_data_product` (galería, marca, GTIN,
+  condición, devoluciones, envío). WebSite y BreadcrumbList se omiten si
+  WooCommerce ya los generó (`WC()->structured_data->get_data()`).
+- **Otros plugins SEO:** `hanaqbot_seo_plugin_externo()` detecta Yoast, Rank Math,
+  AIOSEO, SEOPress, TSF, Slim SEO, Squirrly y el SEO integrado de BeTheme
+  (`mfn_opts_get('mfn-seo')`). En modo `auto` Hanaq Bot no imprime nada del
+  `<head>` ni JSON-LD propio; el análisis, la IA y el enriquecimiento del producto
+  siguen. `hanaqbot_seo_sincronizar()` copia título/descripción/palabra clave a
+  Yoast, Rank Math, SEOPress y TSF solo si su campo está vacío o aún tiene lo
+  último que copió Hanaq Bot. Se ejecuta en `wp_after_insert_post` prioridad 999:
+  desde WP 6.4 la revisión se crea en ese hook y Yoast reescribe sus campos al
+  guardarla; con un hook anterior se pierde lo copiado.
+- **IA** (`seo-ia.php`): al publicar/actualizar sin título o meta se programa
+  `hanaqbot_seo_auto_generar` en WP-Cron (escalonado) y solo se rellenan campos
+  vacíos. En el editor, los botones llaman por AJAX y NO guardan (el usuario
+  guarda). La propuesta de descripción se filtra con `hanaqbot_seo_ia_limpiar_html()`.
+- **Análisis** (`seo-analisis.php`): una sola implementación en PHP; el JS la
+  llama por AJAX con lo que hay en el editor sin guardar.
+- Filtros para extender: `hanaqbot_seo_plugin_externo`, `hanaqbot_seo_contenido`
+  (p. ej. otros constructores), `hanaqbot_seo_contexto`, `hanaqbot_seo_meta_tags`,
+  `hanaqbot_seo_schema`.
+
 ## Pendientes / ideas futuras
 
 - Migración opcional de datos desde instalaciones antiguas (hoy NO se hace).
@@ -85,6 +134,11 @@ en el catálogo.
   (pestaña Soporte), no está implementado en el core.
 - Internacionalización: faltan los archivos `.pot/.po/.mo`.
 - Tests y entorno local (wp-env / Local) recomendados antes de tocar producción.
+- SEO: verificar con un sitio real BeTheme + WooCommerce + Yoast/Rank Math (se
+  probó con WordPress 6.5 y un simulador de WooCommerce/Yoast/Gemini). Pendiente
+  confirmar la clave `mfn-seo` de BeTheme y su meta `mfn-page-items-seo`.
+- SEO: sitemap propio, redirecciones 301 y SEO de categorías editable (hoy usan
+  la descripción de la categoría).
 
 ## Reglas al editar
 

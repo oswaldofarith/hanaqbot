@@ -3,7 +3,7 @@
  * Plugin Name:       Hanaq Bot
  * Plugin URI:        https://hanaq.ec
  * Description:       Asistente virtual / chatbot con IA (Google Gemini) para cualquier negocio en WordPress. Base de conocimiento configurable, captación de leads y catálogo opcional de WooCommerce. No requiere ACF.
- * Version:           3.0.0
+ * Version:           3.1.0
  * Author:            HANAQ
  * Author URI:        https://hanaq.ec
  * License:           GPL-2.0-or-later
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ========================================================================
 // CONSTANTES GLOBALES
 // ========================================================================
-define( 'HANAQBOT_VERSION', '3.0.0' );
+define( 'HANAQBOT_VERSION', '3.1.0' );
 define( 'HANAQBOT_FILE', __FILE__ );
 define( 'HANAQBOT_DIR', plugin_dir_path( __FILE__ ) );
 define( 'HANAQBOT_URL', plugin_dir_url( __FILE__ ) );
@@ -44,12 +44,21 @@ define( 'HANAQBOT_LEADS_TABLE', 'hanaqbot_leads' );
 // Prefijo de las meta keys de los campos personalizados de producto.
 define( 'HANAQBOT_META_PREFIX', '_hanaqbot_' );
 
+// Prefijo de las meta keys del módulo SEO (distinto del anterior para que un
+// campo personalizado con clave "seo_..." no choque con ellas).
+define( 'HANAQBOT_SEO_PREFIX', '_hanaqbotseo_' );
+
 // ========================================================================
 // CARGA DE MÓDULOS
 // ========================================================================
+require_once HANAQBOT_DIR . 'includes/gemini.php';
 require_once HANAQBOT_DIR . 'includes/leads.php';
 require_once HANAQBOT_DIR . 'includes/knowledge.php';
 require_once HANAQBOT_DIR . 'includes/fields.php';
+require_once HANAQBOT_DIR . 'includes/seo.php';
+require_once HANAQBOT_DIR . 'includes/seo-analisis.php';
+require_once HANAQBOT_DIR . 'includes/seo-ia.php';
+require_once HANAQBOT_DIR . 'includes/seo-admin.php';
 require_once HANAQBOT_DIR . 'includes/settings.php';
 require_once HANAQBOT_DIR . 'includes/frontend.php';
 require_once HANAQBOT_DIR . 'includes/rest.php';

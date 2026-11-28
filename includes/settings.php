@@ -2,9 +2,9 @@
 /**
  * Panel de administración con pestañas.
  *
- * Pestañas: General · IA · Comportamiento · Base de conocimiento · Campos · Leads · Soporte.
+ * Pestañas: General · IA · Comportamiento · Base de conocimiento · SEO · Campos · Leads · Soporte.
  *
- * Las pestañas de ajustes (General/IA/Comportamiento/Conocimiento) viven en un
+ * Las pestañas de ajustes (General/IA/Comportamiento/Conocimiento/SEO) viven en un
  * ÚNICO formulario del Settings API para evitar que al guardar una pestaña se
  * borren los valores de las demás. Campos, Leads y Soporte se renderizan aparte.
  */
@@ -76,6 +76,47 @@ function hanaqbot_registrar_ajustes() {
     register_setting( $g, 'hanaqbot_cta_url', array( 'sanitize_callback' => 'esc_url_raw', 'default' => '' ) );
     register_setting( $g, 'hanaqbot_cta_texto', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
     register_setting( $g, 'hanaqbot_faqs', array( 'sanitize_callback' => 'hanaqbot_sanitize_faqs', 'default' => array() ) );
+
+    // --- SEO (sanitizadores en seo-admin.php, defaults en hanaqbot_seo_defaults()) ---
+    $seo = array(
+        'hanaqbot_seo_activo'             => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_tipos'              => 'hanaqbot_seo_sanitize_tipos',
+        'hanaqbot_seo_salida'             => 'hanaqbot_seo_sanitize_salida',
+        'hanaqbot_seo_sync'               => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_titulo_marca'       => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_separador'          => 'hanaqbot_seo_sanitize_separador',
+        'hanaqbot_seo_ia_auto'            => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_og'                 => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_imagen_defecto'     => 'esc_url_raw',
+        'hanaqbot_seo_twitter'            => 'hanaqbot_seo_sanitize_twitter',
+        'hanaqbot_seo_alt_auto'           => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_schema'             => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_org_tipo'           => 'hanaqbot_seo_sanitize_org_tipo',
+        'hanaqbot_seo_logo'               => 'esc_url_raw',
+        'hanaqbot_seo_perfiles'           => 'hanaqbot_seo_sanitize_perfiles',
+        'hanaqbot_seo_telefono'           => 'sanitize_text_field',
+        'hanaqbot_seo_direccion'          => 'sanitize_text_field',
+        'hanaqbot_seo_ciudad'             => 'sanitize_text_field',
+        'hanaqbot_seo_region'             => 'sanitize_text_field',
+        'hanaqbot_seo_cp'                 => 'sanitize_text_field',
+        'hanaqbot_seo_pais'               => 'hanaqbot_seo_sanitize_pais',
+        'hanaqbot_seo_marca'              => 'hanaqbot_seo_sanitize_marca',
+        'hanaqbot_seo_marca_defecto'      => 'sanitize_text_field',
+        'hanaqbot_seo_campo_gtin'         => 'hanaqbot_seo_sanitize_clave_campo',
+        'hanaqbot_seo_condicion'          => 'hanaqbot_seo_sanitize_condicion',
+        'hanaqbot_seo_devolucion_dias'    => 'hanaqbot_seo_sanitize_entero_opcional',
+        'hanaqbot_seo_envio_costo'        => 'hanaqbot_seo_sanitize_decimal_opcional',
+        'hanaqbot_seo_envio_preparacion'  => 'hanaqbot_seo_sanitize_entero_opcional',
+        'hanaqbot_seo_envio_transito_min' => 'hanaqbot_seo_sanitize_entero_opcional',
+        'hanaqbot_seo_envio_transito_max' => 'hanaqbot_seo_sanitize_entero_opcional',
+    );
+    $seo_defaults = hanaqbot_seo_defaults();
+    foreach ( $seo as $opcion => $sanitizador ) {
+        register_setting( $g, $opcion, array(
+            'sanitize_callback' => $sanitizador,
+            'default'           => $seo_defaults[ $opcion ],
+        ) );
+    }
 }
 
 /**
@@ -136,6 +177,7 @@ function hanaqbot_render_panel() {
         'ia'           => __( 'IA', 'hanaq-bot' ),
         'comportamiento' => __( 'Comportamiento', 'hanaq-bot' ),
         'conocimiento' => __( 'Base de conocimiento', 'hanaq-bot' ),
+        'seo'          => __( 'SEO', 'hanaq-bot' ),
         'campos'       => __( 'Campos', 'hanaq-bot' ),
         'leads'        => __( 'Leads', 'hanaq-bot' ),
         'soporte'      => __( 'Soporte', 'hanaq-bot' ),
@@ -145,7 +187,7 @@ function hanaqbot_render_panel() {
     }
 
     // Pestañas que forman parte del formulario de ajustes.
-    $tabs_ajustes = array( 'general', 'ia', 'comportamiento', 'conocimiento' );
+    $tabs_ajustes = array( 'general', 'ia', 'comportamiento', 'conocimiento', 'seo' );
     $es_tab_ajustes = in_array( $tab_actual, $tabs_ajustes, true );
     ?>
     <div class="wrap hanaqbot-wrap">
@@ -178,6 +220,9 @@ function hanaqbot_render_panel() {
                 </div>
                 <div class="hanaqbot-panel" data-tab="conocimiento" <?php echo 'conocimiento' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
                     <?php hanaqbot_render_tab_conocimiento(); ?>
+                </div>
+                <div class="hanaqbot-panel" data-tab="seo" <?php echo 'seo' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
+                    <?php hanaqbot_render_tab_seo(); ?>
                 </div>
 
                 <?php submit_button(); ?>

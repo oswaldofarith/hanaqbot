@@ -4,7 +4,7 @@ Tags: chatbot, asistente virtual, ia, gemini, woocommerce, leads
 Requires at least: 5.8
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 3.0.0
+Stable tag: 3.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,18 @@ Características:
 * Apertura automática del chat configurable, respuestas rápidas, colores,
   foto de perfil y textos personalizables.
 * Límite de mensajes por hora para proteger tu cuota de API.
+* SEO automático para productos de WooCommerce y páginas (y entradas, si lo
+  activas): meta descripción a partir de la descripción del producto, título
+  SEO con el nombre del negocio, Open Graph/Twitter, datos estructurados
+  (negocio, página, migas de pan, artículo y producto con marca, GTIN,
+  devoluciones y envío), noindex por página y texto alternativo automático.
+* Caja «SEO — Hanaq Bot» en el editor: vista previa de Google, análisis con
+  puntaje, generación del título y la meta descripción con IA, y propuesta de
+  descripción optimizada que revisas antes de aplicar.
+* Generación automática con IA al publicar (solo completa lo vacío) y proceso
+  en lote para el contenido ya publicado.
+* Convive con Yoast, Rank Math, All in One SEO, SEOPress y otros: los detecta,
+  no duplica etiquetas y copia lo generado a sus campos cuando están vacíos.
 * Se puede abrir desde cualquier botón con la clase CSS `hanaqbot-open` o el
   atributo `data-hanaqbot-open`.
 
@@ -38,9 +50,16 @@ Características:
    - Pestaña IA: pega tu API Key de Google Gemini.
    - Pestaña General: nombre, foto, colores, saludo.
    - Pestaña Base de conocimiento: describe tu negocio y agrega FAQ.
+   - Pestaña SEO: revisa dónde se aplica, el tipo de negocio y, si vendes
+     productos, la marca, devoluciones y envío. Usa «Generar con IA lo que
+     falta» para completar el contenido ya publicado.
 4. Visita el sitio: el asistente aparece abajo a la derecha.
 
 == Changelog ==
+
+= 3.1.0 =
+* Nuevo módulo SEO (pestaña SEO, caja en el editor, columna «SEO» en los listados).
+* La API Key de Gemini se envía en una cabecera en lugar de en la URL.
 
 = 3.0.0 =
 * Reescritura genérica multi-negocio. Nombre "Hanaq Bot".
