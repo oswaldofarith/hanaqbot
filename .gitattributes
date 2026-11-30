@@ -1,0 +1,5 @@
+# Archivos de desarrollo que no van en el ZIP del plugin
+# (los excluyen `git archive` y el "Download ZIP" de GitHub).
+/CLAUDE.md      export-ignore
+/.gitignore     export-ignore
+/.gitattributes export-ignore

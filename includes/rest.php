@@ -29,6 +29,18 @@ function hanaqbot_rate_key() {
  */
 function hanaqbot_process_query( WP_REST_Request $request ) {
 
+    // --- Asistente apagado: no se gasta cuota aunque alguien llame directo al endpoint
+    //     (o una página en caché todavía cargue el widget). ---
+    if ( ! hanaqbot_agente_activo() ) {
+        return new WP_REST_Response(
+            array(
+                'respuesta' => 'El asistente no está disponible en este momento.',
+                'status'    => 'error',
+            ),
+            503
+        );
+    }
+
     // --- Rate limiting por IP/hora ---
     $limite = (int) get_option( 'hanaqbot_rate_limit', 30 );
     if ( $limite > 0 ) {
@@ -61,10 +73,7 @@ function hanaqbot_process_query( WP_REST_Request $request ) {
         return new WP_Error( 'no_message', 'Mensaje vacío', array( 'status' => 400 ) );
     }
 
-    $api_key  = get_option( 'hanaqbot_api_key' );
-    $bot_name = get_option( 'hanaqbot_nombre', 'Asistente' );
-
-    if ( empty( $api_key ) ) {
+    if ( '' === trim( (string) get_option( 'hanaqbot_api_key', '' ) ) ) {
         return array(
             'respuesta' => '⚠️ El asistente aún no está configurado (falta la API Key).',
             'status'    => 'error',
@@ -103,39 +112,17 @@ function hanaqbot_process_query( WP_REST_Request $request ) {
     }
 
     // --- Llamada a Gemini ---
-    $modelo   = get_option( 'hanaqbot_modelo_ia', 'gemini-2.5-flash' );
-    $modelo   = preg_replace( '/[^a-zA-Z0-9.\-]/', '', $modelo );
-    $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' . $modelo . ':generateContent?key=' . rawurlencode( $api_key );
+    $respuesta_ia = hanaqbot_gemini_generar( $system_instruction, $contents, array( 'timeout' => 20 ) );
 
-    $body = array(
-        'system_instruction' => array(
-            'parts' => array( array( 'text' => $system_instruction ) ),
-        ),
-        'contents' => $contents,
-    );
-
-    $resp = wp_remote_post( $endpoint, array(
-        'headers' => array( 'Content-Type' => 'application/json' ),
-        'body'    => wp_json_encode( $body ),
-        'timeout' => 20,
-    ) );
-
-    if ( is_wp_error( $resp ) ) {
+    if ( is_wp_error( $respuesta_ia ) ) {
+        if ( 'hanaqbot_conexion' === $respuesta_ia->get_error_code() ) {
+            return array(
+                'respuesta' => 'Error de conexión con el servidor de IA. Intenta de nuevo.',
+                'status'    => 'error',
+            );
+        }
         return array(
-            'respuesta' => 'Error de conexión con el servidor de IA. Intenta de nuevo.',
-            'status'    => 'error',
-        );
-    }
-
-    $data        = json_decode( wp_remote_retrieve_body( $resp ), true );
-    $respuesta_ia = isset( $data['candidates'][0]['content']['parts'][0]['text'] )
-        ? $data['candidates'][0]['content']['parts'][0]['text']
-        : null;
-
-    if ( ! $respuesta_ia ) {
-        $err = isset( $data['error']['message'] ) ? $data['error']['message'] : 'Respuesta inválida del modelo.';
-        return array(
-            'respuesta' => '⚠️ Error de IA: ' . esc_html( $err ),
+            'respuesta' => '⚠️ Error de IA: ' . esc_html( $respuesta_ia->get_error_message() ),
             'status'    => 'error',
         );
     }

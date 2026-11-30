@@ -2,9 +2,9 @@
 /**
  * Panel de administración con pestañas.
  *
- * Pestañas: General · IA · Comportamiento · Base de conocimiento · Campos · Leads · Soporte.
+ * Pestañas: General · IA · Comportamiento · Base de conocimiento · SEO · Campos · Leads · Soporte.
  *
- * Las pestañas de ajustes (General/IA/Comportamiento/Conocimiento) viven en un
+ * Las pestañas de ajustes (General/IA/Comportamiento/Conocimiento/SEO) viven en un
  * ÚNICO formulario del Settings API para evitar que al guardar una pestaña se
  * borren los valores de las demás. Campos, Leads y Soporte se renderizan aparte.
  */
@@ -24,9 +24,25 @@ function hanaqbot_crear_menu() {
         HANAQBOT_CAP,
         'hanaqbot-settings',
         'hanaqbot_render_panel',
-        'dashicons-format-chat',
+        hanaqbot_icono_menu(),
         100
     );
+}
+
+/**
+ * Logo de HANAQ como ícono del menú (SVG en base64).
+ *
+ * WordPress repinta los `fill` del SVG con el color del esquema del admin
+ * (gris normal, blanco al pasar el mouse o en la página activa), así que el
+ * color del archivo solo se ve si ese script no carga.
+ */
+function hanaqbot_icono_menu() {
+    $archivo = HANAQBOT_DIR . 'assets/img/hanaq-menu.svg';
+    $svg     = is_readable( $archivo ) ? file_get_contents( $archivo ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- archivo local del plugin.
+    if ( ! $svg ) {
+        return 'dashicons-format-chat';
+    }
+    return 'data:image/svg+xml;base64,' . base64_encode( trim( $svg ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- formato que exige add_menu_page.
 }
 
 // ========================================================================
@@ -47,6 +63,10 @@ add_action( 'admin_init', 'hanaqbot_registrar_ajustes' );
 function hanaqbot_registrar_ajustes() {
     $g = HANAQBOT_OPTION_GROUP;
 
+    // --- Módulos (pestaña General) ---
+    register_setting( $g, 'hanaqbot_agente_activo', array( 'sanitize_callback' => 'hanaqbot_sanitize_bool', 'default' => 1 ) );
+    // hanaqbot_seo_activo se registra con el resto de opciones SEO (más abajo).
+
     // --- General ---
     register_setting( $g, 'hanaqbot_nombre', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => 'Asistente' ) );
     register_setting( $g, 'hanaqbot_empresa', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
@@ -58,7 +78,7 @@ function hanaqbot_registrar_ajustes() {
     register_setting( $g, 'hanaqbot_color_texto', array( 'sanitize_callback' => 'hanaqbot_sanitize_hex', 'default' => '#ffffff' ) );
 
     // --- IA ---
-    register_setting( $g, 'hanaqbot_modelo_ia', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => 'gemini-2.5-flash' ) );
+    register_setting( $g, 'hanaqbot_modelo_ia', array( 'sanitize_callback' => 'hanaqbot_sanitize_modelo', 'default' => HANAQBOT_MODELO_DEFECTO ) );
     register_setting( $g, 'hanaqbot_api_key', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 
     // --- Comportamiento ---
@@ -76,6 +96,47 @@ function hanaqbot_registrar_ajustes() {
     register_setting( $g, 'hanaqbot_cta_url', array( 'sanitize_callback' => 'esc_url_raw', 'default' => '' ) );
     register_setting( $g, 'hanaqbot_cta_texto', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
     register_setting( $g, 'hanaqbot_faqs', array( 'sanitize_callback' => 'hanaqbot_sanitize_faqs', 'default' => array() ) );
+
+    // --- SEO (sanitizadores en seo-admin.php, defaults en hanaqbot_seo_defaults()) ---
+    $seo = array(
+        'hanaqbot_seo_activo'             => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_tipos'              => 'hanaqbot_seo_sanitize_tipos',
+        'hanaqbot_seo_salida'             => 'hanaqbot_seo_sanitize_salida',
+        'hanaqbot_seo_sync'               => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_titulo_marca'       => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_separador'          => 'hanaqbot_seo_sanitize_separador',
+        'hanaqbot_seo_ia_auto'            => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_og'                 => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_imagen_defecto'     => 'esc_url_raw',
+        'hanaqbot_seo_twitter'            => 'hanaqbot_seo_sanitize_twitter',
+        'hanaqbot_seo_alt_auto'           => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_schema'             => 'hanaqbot_sanitize_bool',
+        'hanaqbot_seo_org_tipo'           => 'hanaqbot_seo_sanitize_org_tipo',
+        'hanaqbot_seo_logo'               => 'esc_url_raw',
+        'hanaqbot_seo_perfiles'           => 'hanaqbot_seo_sanitize_perfiles',
+        'hanaqbot_seo_telefono'           => 'sanitize_text_field',
+        'hanaqbot_seo_direccion'          => 'sanitize_text_field',
+        'hanaqbot_seo_ciudad'             => 'sanitize_text_field',
+        'hanaqbot_seo_region'             => 'sanitize_text_field',
+        'hanaqbot_seo_cp'                 => 'sanitize_text_field',
+        'hanaqbot_seo_pais'               => 'hanaqbot_seo_sanitize_pais',
+        'hanaqbot_seo_marca'              => 'hanaqbot_seo_sanitize_marca',
+        'hanaqbot_seo_marca_defecto'      => 'sanitize_text_field',
+        'hanaqbot_seo_campo_gtin'         => 'hanaqbot_seo_sanitize_clave_campo',
+        'hanaqbot_seo_condicion'          => 'hanaqbot_seo_sanitize_condicion',
+        'hanaqbot_seo_devolucion_dias'    => 'hanaqbot_seo_sanitize_entero_opcional',
+        'hanaqbot_seo_envio_costo'        => 'hanaqbot_seo_sanitize_decimal_opcional',
+        'hanaqbot_seo_envio_preparacion'  => 'hanaqbot_seo_sanitize_entero_opcional',
+        'hanaqbot_seo_envio_transito_min' => 'hanaqbot_seo_sanitize_entero_opcional',
+        'hanaqbot_seo_envio_transito_max' => 'hanaqbot_seo_sanitize_entero_opcional',
+    );
+    $seo_defaults = hanaqbot_seo_defaults();
+    foreach ( $seo as $opcion => $sanitizador ) {
+        register_setting( $g, $opcion, array(
+            'sanitize_callback' => $sanitizador,
+            'default'           => $seo_defaults[ $opcion ],
+        ) );
+    }
 }
 
 /**
@@ -119,11 +180,18 @@ function hanaqbot_sanitize_faqs( $valor ) {
  */
 function hanaqbot_modelos_disponibles() {
     return array(
-        'gemini-2.5-flash'       => 'Gemini 2.5 Flash (rápido, recomendado)',
-        'gemini-2.5-pro'         => 'Gemini 2.5 Pro (más capaz, más lento)',
-        'gemini-2.0-flash'       => 'Gemini 2.0 Flash',
-        'gemini-3-flash-preview' => 'Gemini 3 Flash (preview)',
+        'gemini-4-hydrogen'     => 'Gemini 4 Hydrogen',
+        'gemini-3.8-flash'      => 'Gemini 3.8 Flash (recomendado)',
+        'gemini-3.5-flash-lite' => 'Gemini 3.5 Flash-Lite',
     );
+}
+
+/**
+ * Solo se aceptan modelos de la lista; cualquier otro valor pasa al modelo por defecto.
+ */
+function hanaqbot_sanitize_modelo( $valor ) {
+    $valor = sanitize_text_field( (string) $valor );
+    return array_key_exists( $valor, hanaqbot_modelos_disponibles() ) ? $valor : HANAQBOT_MODELO_DEFECTO;
 }
 
 // ========================================================================
@@ -136,6 +204,7 @@ function hanaqbot_render_panel() {
         'ia'           => __( 'IA', 'hanaq-bot' ),
         'comportamiento' => __( 'Comportamiento', 'hanaq-bot' ),
         'conocimiento' => __( 'Base de conocimiento', 'hanaq-bot' ),
+        'seo'          => __( 'SEO', 'hanaq-bot' ),
         'campos'       => __( 'Campos', 'hanaq-bot' ),
         'leads'        => __( 'Leads', 'hanaq-bot' ),
         'soporte'      => __( 'Soporte', 'hanaq-bot' ),
@@ -145,12 +214,12 @@ function hanaqbot_render_panel() {
     }
 
     // Pestañas que forman parte del formulario de ajustes.
-    $tabs_ajustes = array( 'general', 'ia', 'comportamiento', 'conocimiento' );
+    $tabs_ajustes = array( 'general', 'ia', 'comportamiento', 'conocimiento', 'seo' );
     $es_tab_ajustes = in_array( $tab_actual, $tabs_ajustes, true );
     ?>
     <div class="wrap hanaqbot-wrap">
         <h1 style="display:flex;align-items:center;gap:10px;">
-            <span class="dashicons dashicons-format-chat" style="font-size:28px;width:28px;height:28px;color:#003366;"></span>
+            <img src="<?php echo esc_url( HANAQBOT_URL . 'assets/img/hanaq-logo.svg?ver=' . HANAQBOT_VERSION ); ?>" alt="" width="30" height="30" style="display:block;flex:0 0 auto;">
             <?php esc_html_e( 'Hanaq Bot — Asistente Virtual', 'hanaq-bot' ); ?>
         </h1>
 
@@ -162,6 +231,8 @@ function hanaqbot_render_panel() {
                 </a>
             <?php endforeach; ?>
         </h2>
+
+        <?php hanaqbot_aviso_modulos_apagados( $tab_actual ); ?>
 
         <?php if ( $es_tab_ajustes ) : ?>
             <form method="post" action="options.php">
@@ -179,6 +250,9 @@ function hanaqbot_render_panel() {
                 <div class="hanaqbot-panel" data-tab="conocimiento" <?php echo 'conocimiento' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
                     <?php hanaqbot_render_tab_conocimiento(); ?>
                 </div>
+                <div class="hanaqbot-panel" data-tab="seo" <?php echo 'seo' !== $tab_actual ? 'style="display:none;"' : ''; ?>>
+                    <?php hanaqbot_render_tab_seo(); ?>
+                </div>
 
                 <?php submit_button(); ?>
             </form>
@@ -193,6 +267,38 @@ function hanaqbot_render_panel() {
     <?php
 }
 
+/**
+ * Aviso bajo las pestañas cuando el asistente o el SEO están apagados.
+ * En la pestaña General no se muestra: ahí están los interruptores.
+ */
+function hanaqbot_aviso_modulos_apagados( $tab_actual ) {
+    if ( 'general' === $tab_actual ) {
+        return;
+    }
+    $apagados = array();
+    if ( ! hanaqbot_agente_activo() ) {
+        $apagados[] = __( 'el asistente virtual (no aparece en el sitio)', 'hanaq-bot' );
+    }
+    if ( ! hanaqbot_seo_activo() ) {
+        $apagados[] = __( 'el SEO automático', 'hanaq-bot' );
+    }
+    if ( empty( $apagados ) ) {
+        return;
+    }
+    $url = admin_url( 'admin.php?page=hanaqbot-settings&tab=general' );
+    ?>
+    <div class="notice notice-info inline" style="margin:0 0 16px;">
+        <p>
+            <?php
+            /* translators: %s lista de módulos apagados */
+            printf( esc_html__( 'Está desactivado %s.', 'hanaq-bot' ), esc_html( implode( __( ' y ', 'hanaq-bot' ), $apagados ) ) );
+            ?>
+            <a href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Cambiar en General › Módulos', 'hanaq-bot' ); ?></a>
+        </p>
+    </div>
+    <?php
+}
+
 // ========================================================================
 // PESTAÑA: GENERAL
 // ========================================================================
@@ -200,6 +306,35 @@ function hanaqbot_render_tab_general() {
     $foto_actual  = get_option( 'hanaqbot_foto_perfil' );
     $foto_preview = ! empty( $foto_actual ) ? $foto_actual : HANAQBOT_URL . 'assets/img/default-bot.svg';
     ?>
+    <h2><?php esc_html_e( 'Módulos', 'hanaq-bot' ); ?></h2>
+    <table class="form-table">
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'Asistente virtual', 'hanaq-bot' ); ?></th>
+            <td>
+                <!-- hidden antes del checkbox: garantiza que el "0" se envíe cuando está desmarcado -->
+                <input type="hidden" name="hanaqbot_agente_activo" value="0">
+                <label>
+                    <input type="checkbox" name="hanaqbot_agente_activo" value="1" <?php checked( hanaqbot_agente_activo() ); ?>>
+                    <?php esc_html_e( 'Mostrar el chat con IA en el sitio', 'hanaq-bot' ); ?>
+                </label>
+                <p class="description"><?php esc_html_e( 'Desactivado: el chat no se carga en ninguna página y no responde consultas. Los ajustes, la base de conocimiento y los leads ya captados se conservan.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+        <tr valign="top">
+            <th scope="row"><?php esc_html_e( 'SEO automático', 'hanaq-bot' ); ?></th>
+            <td>
+                <input type="hidden" name="hanaqbot_seo_activo" value="0">
+                <label>
+                    <input type="checkbox" name="hanaqbot_seo_activo" value="1" <?php checked( hanaqbot_seo_activo() ); ?>>
+                    <?php esc_html_e( 'Aplicar SEO a productos y páginas', 'hanaq-bot' ); ?>
+                </label>
+                <p class="description"><?php esc_html_e( 'Desactivado: no se imprimen etiquetas SEO ni datos estructurados, desaparece la caja SEO del editor y la IA no genera nada al publicar. Los títulos y descripciones ya guardados se conservan.', 'hanaq-bot' ); ?></p>
+            </td>
+        </tr>
+    </table>
+    <p class="description"><?php esc_html_e( 'La API Key de la pestaña IA la usan ambos módulos.', 'hanaq-bot' ); ?></p>
+
+    <h2><?php esc_html_e( 'Asistente virtual', 'hanaq-bot' ); ?></h2>
     <table class="form-table">
         <tr valign="top">
             <th scope="row"><?php esc_html_e( 'Nombre del asistente', 'hanaq-bot' ); ?></th>
@@ -270,7 +405,8 @@ function hanaqbot_render_tab_general() {
 // PESTAÑA: IA
 // ========================================================================
 function hanaqbot_render_tab_ia() {
-    $modelo_actual = get_option( 'hanaqbot_modelo_ia', 'gemini-2.5-flash' );
+    // El modelo que realmente se usa (si el guardado ya no está en la lista, el por defecto).
+    $modelo_actual = hanaqbot_gemini_modelo();
     ?>
     <table class="form-table">
         <tr valign="top">

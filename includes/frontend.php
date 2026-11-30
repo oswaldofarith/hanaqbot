@@ -7,11 +7,19 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+/**
+ * ¿Está activo el asistente virtual (widget de chat + endpoint)?
+ * Interruptor en Hanaq Bot › General › Módulos.
+ */
+function hanaqbot_agente_activo() {
+    return (bool) (int) get_option( 'hanaqbot_agente_activo', 1 );
+}
+
 add_action( 'wp_enqueue_scripts', 'hanaqbot_enqueue_assets' );
 function hanaqbot_enqueue_assets() {
 
-    // No cargar el widget en el admin ni en el editor de bloques.
-    if ( is_admin() ) {
+    // No cargar el widget en el admin, en el editor de bloques ni si el asistente está apagado.
+    if ( is_admin() || ! hanaqbot_agente_activo() ) {
         return;
     }
 
