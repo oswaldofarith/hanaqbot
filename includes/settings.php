@@ -212,7 +212,7 @@ function hanaqbot_render_panel() {
     ?>
     <div class="wrap hanaqbot-wrap">
         <h1 style="display:flex;align-items:center;gap:10px;">
-            <span class="dashicons dashicons-format-chat" style="font-size:28px;width:28px;height:28px;color:#003366;"></span>
+            <img src="<?php echo esc_url( HANAQBOT_URL . 'assets/img/hanaq-logo.svg?ver=' . HANAQBOT_VERSION ); ?>" alt="" width="30" height="30" style="display:block;flex:0 0 auto;">
             <?php esc_html_e( 'Hanaq Bot — Asistente Virtual', 'hanaq-bot' ); ?>
         </h1>
 
