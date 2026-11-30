@@ -63,6 +63,9 @@ Características:
 * Interruptores en General › Módulos para activar o desactivar por separado el
   asistente virtual y el SEO automático, sin perder los ajustes ni los datos.
 * El menú del admin y el título del panel de ajustes usan el logo de HANAQ.
+* Modelos de IA disponibles: Gemini 4 Hydrogen, Gemini 3.8 Flash (por defecto)
+  y Gemini 3.5 Flash-Lite. Si el sitio tenía guardado un modelo anterior, pasa
+  automáticamente a Gemini 3.8 Flash.
 * La API Key de Gemini se envía en una cabecera en lugar de en la URL.
 
 = 3.0.0 =

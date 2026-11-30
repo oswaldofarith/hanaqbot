@@ -78,7 +78,7 @@ function hanaqbot_registrar_ajustes() {
     register_setting( $g, 'hanaqbot_color_texto', array( 'sanitize_callback' => 'hanaqbot_sanitize_hex', 'default' => '#ffffff' ) );
 
     // --- IA ---
-    register_setting( $g, 'hanaqbot_modelo_ia', array( 'sanitize_callback' => 'sanitize_text_field', 'default' => 'gemini-2.5-flash' ) );
+    register_setting( $g, 'hanaqbot_modelo_ia', array( 'sanitize_callback' => 'hanaqbot_sanitize_modelo', 'default' => HANAQBOT_MODELO_DEFECTO ) );
     register_setting( $g, 'hanaqbot_api_key', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 
     // --- Comportamiento ---
@@ -180,11 +180,18 @@ function hanaqbot_sanitize_faqs( $valor ) {
  */
 function hanaqbot_modelos_disponibles() {
     return array(
-        'gemini-2.5-flash'       => 'Gemini 2.5 Flash (rápido, recomendado)',
-        'gemini-2.5-pro'         => 'Gemini 2.5 Pro (más capaz, más lento)',
-        'gemini-2.0-flash'       => 'Gemini 2.0 Flash',
-        'gemini-3-flash-preview' => 'Gemini 3 Flash (preview)',
+        'gemini-4-hydrogen'     => 'Gemini 4 Hydrogen',
+        'gemini-3.8-flash'      => 'Gemini 3.8 Flash (recomendado)',
+        'gemini-3.5-flash-lite' => 'Gemini 3.5 Flash-Lite',
     );
+}
+
+/**
+ * Solo se aceptan modelos de la lista; cualquier otro valor pasa al modelo por defecto.
+ */
+function hanaqbot_sanitize_modelo( $valor ) {
+    $valor = sanitize_text_field( (string) $valor );
+    return array_key_exists( $valor, hanaqbot_modelos_disponibles() ) ? $valor : HANAQBOT_MODELO_DEFECTO;
 }
 
 // ========================================================================
@@ -398,7 +405,8 @@ function hanaqbot_render_tab_general() {
 // PESTAÑA: IA
 // ========================================================================
 function hanaqbot_render_tab_ia() {
-    $modelo_actual = get_option( 'hanaqbot_modelo_ia', 'gemini-2.5-flash' );
+    // El modelo que realmente se usa (si el guardado ya no está en la lista, el por defecto).
+    $modelo_actual = hanaqbot_gemini_modelo();
     ?>
     <table class="form-table">
         <tr valign="top">

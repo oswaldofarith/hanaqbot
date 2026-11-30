@@ -8,12 +8,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Modelo configurado, saneado para usarlo en la URL.
+ * Modelo configurado. Si el guardado ya no está en la lista de modelos
+ * disponibles (p. ej. una versión retirada de una instalación anterior), se usa
+ * el modelo por defecto en lugar de llamar a uno que puede no existir.
  */
 function hanaqbot_gemini_modelo() {
-    $modelo = get_option( 'hanaqbot_modelo_ia', 'gemini-2.5-flash' );
-    $modelo = preg_replace( '/[^a-zA-Z0-9.\-]/', '', (string) $modelo );
-    return '' !== $modelo ? $modelo : 'gemini-2.5-flash';
+    $modelo = (string) get_option( 'hanaqbot_modelo_ia', HANAQBOT_MODELO_DEFECTO );
+    return array_key_exists( $modelo, hanaqbot_modelos_disponibles() ) ? $modelo : HANAQBOT_MODELO_DEFECTO;
 }
 
 /**

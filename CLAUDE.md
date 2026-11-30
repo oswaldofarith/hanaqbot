@@ -53,6 +53,11 @@ hanaq-bot/
   un campo personalizado con clave `seo_*` no choque.
 - **Gemini:** toda llamada pasa por `hanaqbot_gemini_generar()` (la API Key va en
   la cabecera `x-goog-api-key`, nunca en la URL).
+- **Modelos:** solo los de `hanaqbot_modelos_disponibles()` (`settings.php`):
+  `gemini-4-hydrogen`, `gemini-3.8-flash` y `gemini-3.5-flash-lite`. Por defecto
+  `HANAQBOT_MODELO_DEFECTO` (`gemini-3.8-flash`). `hanaqbot_gemini_modelo()` y
+  `hanaqbot_sanitize_modelo()` reemplazan cualquier valor fuera de la lista
+  (p. ej. un modelo retirado guardado por una versión anterior) por el defecto.
 - **REST namespace:** constante `HANAQBOT_REST_NS` (`hanaqbot/v1`).
 - **Capacidad admin:** constante `HANAQBOT_CAP` (`manage_options`).
 - **Idioma del código y la UI:** español. Text domain `hanaq-bot`.

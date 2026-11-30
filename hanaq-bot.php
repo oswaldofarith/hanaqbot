@@ -33,6 +33,9 @@ define( 'HANAQBOT_OPTION_GROUP', 'hanaqbot_opciones' );
 // Namespace del endpoint REST.
 define( 'HANAQBOT_REST_NS', 'hanaqbot/v1' );
 
+// Modelo de Gemini por defecto (debe estar en hanaqbot_modelos_disponibles()).
+define( 'HANAQBOT_MODELO_DEFECTO', 'gemini-3.8-flash' );
+
 // Capacidad requerida para administrar el plugin.
 if ( ! defined( 'HANAQBOT_CAP' ) ) {
     define( 'HANAQBOT_CAP', 'manage_options' );
