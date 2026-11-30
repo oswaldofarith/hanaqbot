@@ -62,6 +62,7 @@ Características:
 * Nuevo módulo SEO (pestaña SEO, caja en el editor, columna «SEO» en los listados).
 * Interruptores en General › Módulos para activar o desactivar por separado el
   asistente virtual y el SEO automático, sin perder los ajustes ni los datos.
+* El menú del admin usa el logo de HANAQ como ícono.
 * La API Key de Gemini se envía en una cabecera en lugar de en la URL.
 
 = 3.0.0 =

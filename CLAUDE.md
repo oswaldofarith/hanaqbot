@@ -36,7 +36,8 @@ hanaq-bot/
 │   ├── js/seo-admin.js    Caja SEO del editor + lote de la pestaña SEO (vanilla JS)
 │   ├── css/style.css      Estilos del widget
 │   ├── css/seo-admin.css  Estilos del módulo SEO en el admin
-│   └── img/default-bot.svg Avatar por defecto
+│   ├── img/default-bot.svg Avatar por defecto
+│   └── img/hanaq-menu.svg  Logo de HANAQ para el ícono del menú del admin
 └── CLAUDE.md
 ```
 
@@ -69,6 +70,11 @@ y 403 (sesión) se manejan en el cliente.
 
 ## Detalles del panel
 
+- **Ícono del menú:** `hanaqbot_icono_menu()` (`settings.php`) pasa
+  `assets/img/hanaq-menu.svg` a `add_menu_page` como data URI en base64. WordPress
+  repinta sus atributos `fill` con los colores del esquema del admin, así que el
+  SVG debe conservar `fill` en cada `<path>` (sin estilos ni gradientes). Si el
+  archivo falta, se usa `dashicons-format-chat`.
 - **Módulos** (arriba de la pestaña General): `hanaqbot_agente_activo` (chat) y
   `hanaqbot_seo_activo` (SEO), ambos activos por defecto. Se consultan con
   `hanaqbot_agente_activo()` (`frontend.php`) y `hanaqbot_seo_activo()`

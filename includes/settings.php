@@ -24,9 +24,25 @@ function hanaqbot_crear_menu() {
         HANAQBOT_CAP,
         'hanaqbot-settings',
         'hanaqbot_render_panel',
-        'dashicons-format-chat',
+        hanaqbot_icono_menu(),
         100
     );
+}
+
+/**
+ * Logo de HANAQ como ícono del menú (SVG en base64).
+ *
+ * WordPress repinta los `fill` del SVG con el color del esquema del admin
+ * (gris normal, blanco al pasar el mouse o en la página activa), así que el
+ * color del archivo solo se ve si ese script no carga.
+ */
+function hanaqbot_icono_menu() {
+    $archivo = HANAQBOT_DIR . 'assets/img/hanaq-menu.svg';
+    $svg     = is_readable( $archivo ) ? file_get_contents( $archivo ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- archivo local del plugin.
+    if ( ! $svg ) {
+        return 'dashicons-format-chat';
+    }
+    return 'data:image/svg+xml;base64,' . base64_encode( trim( $svg ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- formato que exige add_menu_page.
 }
 
 // ========================================================================
